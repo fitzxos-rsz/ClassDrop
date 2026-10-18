@@ -9,10 +9,10 @@ import (
 	"syscall"
 	"time"
 
-	"plataformaweb/config"
-	"plataformaweb/database"
-	"plataformaweb/handler"
-	"plataformaweb/router"
+	"plataformaweb/backend/config"
+	"plataformaweb/backend/database"
+	"plataformaweb/backend/handler"
+	"plataformaweb/backend/router"
 )
 
 func main() {

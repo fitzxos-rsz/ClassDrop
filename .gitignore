@@ -1,28 +1,29 @@
-# Binaries
+# Binaries and build artifacts
+app
 bin/
 *.exe
 *.exe~
 *.dll
 *.so
 *.dylib
-
-# Test binary, built with `go test -c`
 *.test
-
-# Output of the go coverage tool
 *.out
 
 # Environment variables
 .env
 .env.local
 
-# IDE
+# Frontend / Node
+node_modules/
+dist/
+.yarn/
+*.log
+
+# IDE & OS
 .idea/
 .vscode/
 *.swp
 *.swo
-
-# OS files
 .DS_Store
 
 # Temporary files

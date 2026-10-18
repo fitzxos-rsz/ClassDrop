@@ -6,7 +6,7 @@ import (
 	"net/http"
 
 	"github.com/gofiber/fiber/v3"
-	"plataformaweb/domain"
+	"plataformaweb/backend/domain"
 )
 
 // GlobalErrorHandler maneja de manera uniforme los errores en toda la aplicación

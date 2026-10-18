@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"plataformaweb/config"
+	"plataformaweb/backend/config"
 )
 
 type Postgres struct {

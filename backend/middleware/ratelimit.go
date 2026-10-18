@@ -3,7 +3,7 @@ package middleware
 import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/limiter"
-	"plataformaweb/config"
+	"plataformaweb/backend/config"
 )
 
 // RateLimit devuelve el middleware de limitación global de peticiones

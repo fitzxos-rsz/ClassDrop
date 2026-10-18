@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/redis/go-redis/v9"
-	"plataformaweb/config"
+	"plataformaweb/backend/config"
 )
 
 type RedisClient struct {

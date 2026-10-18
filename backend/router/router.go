@@ -5,9 +5,9 @@ import (
 	"github.com/gofiber/fiber/v3/middleware/recover"
 	"github.com/gofiber/fiber/v3/middleware/requestid"
 
-	"plataformaweb/config"
-	"plataformaweb/handler"
-	"plataformaweb/middleware"
+	"plataformaweb/backend/config"
+	"plataformaweb/backend/handler"
+	"plataformaweb/backend/middleware"
 )
 
 type RouterDependencies struct {
