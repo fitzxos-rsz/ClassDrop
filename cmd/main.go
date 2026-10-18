@@ -9,12 +9,10 @@ import (
 	"syscall"
 	"time"
 
-	"plataformaweb/internal/config"
-	"plataformaweb/internal/http"
-	"plataformaweb/internal/http/handlers"
-	"plataformaweb/internal/platform/db"
-	"plataformaweb/internal/platform/logger"
-	"plataformaweb/internal/platform/redis"
+	"plataformaweb/config"
+	"plataformaweb/database"
+	"plataformaweb/handler"
+	"plataformaweb/router"
 )
 
 func main() {
@@ -26,7 +24,7 @@ func main() {
 	}
 
 	// 2. Inicializar logger estructurado
-	appLogger := logger.Init(cfg.App.Env)
+	appLogger := config.InitLogger(cfg.App.Env)
 	appLogger.Info("Iniciando aplicación",
 		slog.String("env", cfg.App.Env),
 		slog.String("port", cfg.App.Port),
@@ -35,7 +33,7 @@ func main() {
 
 	// 3. Conexión a base de datos PostgreSQL
 	ctx := context.Background()
-	postgres, err := db.NewPostgres(ctx, &cfg.DB)
+	postgres, err := database.NewPostgres(ctx, &cfg.DB)
 	if err != nil {
 		appLogger.Error("No se pudo conectar a PostgreSQL", slog.String("error", err.Error()))
 		os.Exit(1)
@@ -44,7 +42,7 @@ func main() {
 	appLogger.Info("Conexión a PostgreSQL establecida exitosamente")
 
 	// 4. Conexión a Redis
-	redisClient, err := redis.NewClient(ctx, &cfg.Redis)
+	redisClient, err := database.NewRedisClient(ctx, &cfg.Redis)
 	if err != nil {
 		appLogger.Error("No se pudo conectar a Redis", slog.String("error", err.Error()))
 		os.Exit(1)
@@ -57,10 +55,10 @@ func main() {
 	appLogger.Info("Conexión a Redis establecida exitosamente")
 
 	// 5. Configurar manejadores HTTP
-	healthHandler := handlers.NewHealthHandler(postgres, redisClient)
+	healthHandler := handler.NewHealthHandler(postgres, redisClient)
 
 	// 6. Configurar aplicación Fiber v3
-	app := http.SetupApp(http.RouterDependencies{
+	app := router.SetupApp(router.RouterDependencies{
 		Config:        cfg,
 		HealthHandler: healthHandler,
 	})

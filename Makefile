@@ -5,7 +5,7 @@ BIN_DIR=bin
 
 build:
 	@echo "Compilando binario..."
-	@go build -o $(BIN_DIR)/api ./cmd/api
+	@go build -o $(BIN_DIR)/api ./cmd
 
 run: build
 	@echo "Ejecutando aplicación localmente..."

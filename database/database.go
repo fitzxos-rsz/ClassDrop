@@ -1,4 +1,4 @@
-package db
+package database
 
 import (
 	"context"
@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"plataformaweb/internal/config"
+	"plataformaweb/config"
 )
 
 type Postgres struct {

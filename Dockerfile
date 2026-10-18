@@ -16,7 +16,7 @@ COPY . .
 # Compilar binario estático optimizado
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build \
     -ldflags="-w -s" \
-    -o /app/bin/api ./cmd/api
+    -o /app/bin/api ./cmd
 
 # Final runtime stage (mínima y segura)
 FROM alpine:latest

@@ -1,4 +1,4 @@
-package logger
+package config
 
 import (
 	"log/slog"
@@ -6,8 +6,8 @@ import (
 	"strings"
 )
 
-// Init inicializa el logger global según el entorno
-func Init(env string) *slog.Logger {
+// InitLogger inicializa el logger global según el entorno
+func InitLogger(env string) *slog.Logger {
 	var handler slog.Handler
 	level := slog.LevelInfo
 
