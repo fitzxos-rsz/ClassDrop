@@ -1,0 +1,71 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: plataforma_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USER:-plataforma_app}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-plataforma_secure_pw}
+      POSTGRES_DB: ${DB_NAME:-plataforma_db}
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-plataforma_app} -d ${DB_NAME:-plataforma_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    networks:
+      - plataforma_net
+
+  redis:
+    image: redis:7-alpine
+    container_name: plataforma_redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "${REDIS_HOST_PORT:-6380}:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 3s
+    networks:
+      - plataforma_net
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: plataforma_api
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/api/v1/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - plataforma_net
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  plataforma_net:
+    name: plataforma_network
