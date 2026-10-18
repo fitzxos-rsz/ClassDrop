@@ -8,6 +8,9 @@ import (
 
 // RateLimit devuelve el middleware de limitación global de peticiones
 func RateLimit(cfg *config.Config) fiber.Handler {
+	if cfg == nil {
+		cfg = config.Env
+	}
 	return limiter.New(limiter.Config{
 		Max:        cfg.App.RateLimitMax,
 		Expiration: cfg.App.RateLimitExpiration,

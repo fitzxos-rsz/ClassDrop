@@ -10,23 +10,34 @@ import (
 	"github.com/joho/godotenv"
 )
 
+// Env es la variable global con la configuración validada del entorno
+var Env *Config
+
 type Config struct {
 	App   AppConfig
 	DB    DBConfig
 	Redis RedisConfig
+	Port  string // Alias de App.Port para compatibilidad con config.Env.Port
+}
+
+func (c *Config) IsProduction() bool {
+	return strings.ToLower(c.App.Env) == "production"
 }
 
 type AppConfig struct {
-	Env                 string
-	Port                string
-	Name                string
-	ReadTimeout         time.Duration
-	WriteTimeout        time.Duration
-	BodyLimit           int
-	CORSOrigin          string
-	RateLimitMax        int
-	RateLimitExpiration time.Duration
-	Timezone            string
+	Env                    string
+	Port                   string // Garantizado en formato ":8080" para app.Listen
+	RawPort                string // Número original de puerto ("8080")
+	Name                   string
+	ReadTimeout            time.Duration
+	WriteTimeout           time.Duration
+	BodyLimit              int
+	CORSOrigin             string
+	RateLimitMax           int
+	RateLimitExpiration    time.Duration
+	SessionIdleTimeout     time.Duration
+	SessionAbsoluteTimeout time.Duration
+	Timezone               string
 }
 
 type DBConfig struct {
@@ -50,37 +61,47 @@ func (d *DBConfig) DSN() string {
 
 type RedisConfig struct {
 	Host     string
-	Port     string
+	Port     int
 	Password string
 	DB       int
 }
 
 func (r *RedisConfig) Addr() string {
-	return fmt.Sprintf("%s:%s", r.Host, r.Port)
+	return fmt.Sprintf("%s:%d", r.Host, r.Port)
 }
 
-func Load() (*Config, error) {
-	// Intenta cargar .env de forma opcional (en Docker las env vars vienen del entorno)
+// LoadConfig lee las variables de entorno, valida la configuración y asigna la variable global config.Env
+func LoadConfig() (*Config, error) {
 	_ = godotenv.Load()
 
+	rawPort := getEnv("APP_PORT", "8080")
+	listenPort := rawPort
+	if !strings.HasPrefix(listenPort, ":") {
+		listenPort = ":" + listenPort
+	}
+
 	cfg := &Config{
+		Port: listenPort,
 		App: AppConfig{
-			Env:                 getEnv("APP_ENV", "development"),
-			Port:                getEnv("APP_PORT", "8080"),
-			Name:                getEnv("APP_NAME", "plataforma-web"),
-			ReadTimeout:         getEnvDuration("APP_READ_TIMEOUT", 10*time.Second),
-			WriteTimeout:        getEnvDuration("APP_WRITE_TIMEOUT", 10*time.Second),
-			BodyLimit:           getEnvInt("APP_BODY_LIMIT", 4*1024*1024), // 4MB
-			CORSOrigin:          getEnv("APP_CORS_ORIGIN", "http://localhost:5173"),
-			RateLimitMax:        getEnvInt("APP_RATE_LIMIT_MAX", 100),
-			RateLimitExpiration: getEnvDuration("APP_RATE_LIMIT_EXPIRATION", 1*time.Minute),
-			Timezone:            getEnv("TIMEZONE", "UTC"),
+			Env:                    getEnv("APP_ENV", "development"),
+			Port:                   listenPort,
+			RawPort:                rawPort,
+			Name:                   getEnv("APP_NAME", "plataforma-web"),
+			ReadTimeout:            getEnvDuration("APP_READ_TIMEOUT", 10*time.Second),
+			WriteTimeout:           getEnvDuration("APP_WRITE_TIMEOUT", 10*time.Second),
+			BodyLimit:              getEnvInt("APP_BODY_LIMIT", 4*1024*1024), // 4MB
+			CORSOrigin:             getEnv("APP_CORS_ORIGIN", "http://localhost:5173"),
+			RateLimitMax:           getEnvInt("APP_RATE_LIMIT_MAX", 100),
+			RateLimitExpiration:    getEnvDuration("APP_RATE_LIMIT_EXPIRATION", 1*time.Minute),
+			SessionIdleTimeout:     getEnvDuration("SESSION_IDLE_TIMEOUT", 30*time.Minute),
+			SessionAbsoluteTimeout: getEnvDuration("SESSION_ABSOLUTE_TIMEOUT", 24*time.Hour),
+			Timezone:               getEnv("TIMEZONE", "UTC"),
 		},
 		DB: DBConfig{
 			Host:            getEnv("DB_HOST", "localhost"),
 			Port:            getEnv("DB_PORT", "5432"),
-			User:            getEnv("DB_USER", "plataforma"),
-			Password:        getEnv("DB_PASSWORD", "plataforma_secret"),
+			User:            getEnv("DB_USER", "plataforma_app"),
+			Password:        getEnv("DB_PASSWORD", "plataforma_secure_pw"),
 			Name:            getEnv("DB_NAME", "plataforma_db"),
 			SSLMode:         getEnv("DB_SSLMODE", "disable"),
 			MaxConns:        int32(getEnvInt("DB_MAX_CONNS", 25)),
@@ -90,7 +111,7 @@ func Load() (*Config, error) {
 		},
 		Redis: RedisConfig{
 			Host:     getEnv("REDIS_HOST", "localhost"),
-			Port:     getEnv("REDIS_PORT", "6379"),
+			Port:     getEnvInt("REDIS_PORT", 6379),
 			Password: getEnv("REDIS_PASSWORD", ""),
 			DB:       getEnvInt("REDIS_DB", 0),
 		},
@@ -100,6 +121,7 @@ func Load() (*Config, error) {
 		return nil, fmt.Errorf("configuración inválida: %w", err)
 	}
 
+	Env = cfg
 	return cfg, nil
 }
 
@@ -109,11 +131,12 @@ func (c *Config) Validate() error {
 		return fmt.Errorf("APP_ENV debe ser 'development', 'production' o 'test', recibido: %s", c.App.Env)
 	}
 
-	if c.App.Port == "" {
+	portClean := strings.TrimPrefix(c.App.Port, ":")
+	if portClean == "" {
 		return fmt.Errorf("APP_PORT no puede estar vacío")
 	}
 
-	if portNum, err := strconv.Atoi(c.App.Port); err != nil || portNum < 1 || portNum > 65535 {
+	if portNum, err := strconv.Atoi(portClean); err != nil || portNum < 1 || portNum > 65535 {
 		return fmt.Errorf("APP_PORT inválido: %s", c.App.Port)
 	}
 
@@ -123,6 +146,10 @@ func (c *Config) Validate() error {
 
 	if c.Redis.Host == "" {
 		return fmt.Errorf("REDIS_HOST es requerido")
+	}
+
+	if c.Redis.Port < 1 || c.Redis.Port > 65535 {
+		return fmt.Errorf("REDIS_PORT inválido: %d", c.Redis.Port)
 	}
 
 	return nil

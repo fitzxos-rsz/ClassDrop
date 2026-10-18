@@ -1,97 +1,116 @@
 package main
 
 import (
-	"context"
-	"fmt"
-	"log/slog"
+	"log"
 	"os"
-	"os/signal"
-	"syscall"
-	"time"
+	"strings"
+
+	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/middleware/compress"
+	"github.com/gofiber/fiber/v3/middleware/etag"
+	"github.com/gofiber/fiber/v3/middleware/requestid"
+	"github.com/gofiber/fiber/v3/middleware/session"
+	"github.com/gofiber/fiber/v3/middleware/static"
+	redisstorage "github.com/gofiber/storage/redis/v3"
 
 	"plataformaweb/backend/config"
 	"plataformaweb/backend/database"
-	"plataformaweb/backend/handler"
+	"plataformaweb/backend/middleware"
 	"plataformaweb/backend/router"
 )
 
 func main() {
-	// 1. Cargar configuración desde variables de entorno
-	cfg, err := config.Load()
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "Error al cargar configuración: %v\n", err)
-		os.Exit(1)
+	// 1. Cargar variables de entorno y validar configuración global (config.Env)
+	if _, err := config.LoadConfig(); err != nil {
+		log.Fatalf("Error cargando configuración: %v", err)
 	}
 
-	// 2. Inicializar logger estructurado
-	appLogger := config.InitLogger(cfg.App.Env)
-	appLogger.Info("Iniciando aplicación",
-		slog.String("env", cfg.App.Env),
-		slog.String("port", cfg.App.Port),
-		slog.String("name", cfg.App.Name),
-	)
+	// 2. Conectar a PostgreSQL (pool con pgxpool)
+	database.ConnectDB()
 
-	// 3. Conexión a base de datos PostgreSQL
-	ctx := context.Background()
-	postgres, err := database.NewPostgres(ctx, &cfg.DB)
-	if err != nil {
-		appLogger.Error("No se pudo conectar a PostgreSQL", slog.String("error", err.Error()))
-		os.Exit(1)
-	}
-	defer postgres.Close()
-	appLogger.Info("Conexión a PostgreSQL establecida exitosamente")
-
-	// 4. Conexión a Redis
-	redisClient, err := database.NewRedisClient(ctx, &cfg.Redis)
-	if err != nil {
-		appLogger.Error("No se pudo conectar a Redis", slog.String("error", err.Error()))
-		os.Exit(1)
-	}
-	defer func() {
-		if err := redisClient.Close(); err != nil {
-			appLogger.Error("Error al cerrar conexión Redis", slog.String("error", err.Error()))
-		}
-	}()
-	appLogger.Info("Conexión a Redis establecida exitosamente")
-
-	// 5. Configurar manejadores HTTP
-	healthHandler := handler.NewHealthHandler(postgres, redisClient)
-
-	// 6. Configurar aplicación Fiber v3
-	app := router.SetupApp(router.RouterDependencies{
-		Config:        cfg,
-		HealthHandler: healthHandler,
+	// 3. Almacenamiento Redis para sesiones con gofiber/storage/redis/v3
+	redisStorage := redisstorage.New(redisstorage.Config{
+		Host:     config.Env.Redis.Host,
+		Port:     config.Env.Redis.Port,
+		Password: config.Env.Redis.Password,
+		Database: config.Env.Redis.DB,
+		Reset:    false,
 	})
 
-	// 7. Canal para captura de señales de apagado del sistema
-	shutdownChan := make(chan os.Signal, 1)
-	signal.Notify(shutdownChan, os.Interrupt, syscall.SIGTERM)
-
-	// Goroutine para arranque del servidor HTTP
-	serverErrChan := make(chan error, 1)
-	go func() {
-		addr := fmt.Sprintf(":%s", cfg.App.Port)
-		appLogger.Info("Servidor HTTP escuchando", slog.String("addr", addr))
-		if err := app.Listen(addr); err != nil {
-			serverErrChan <- err
-		}
-	}()
-
-	// 8. Esperar señal de apagado o error del servidor
-	select {
-	case err := <-serverErrChan:
-		appLogger.Error("Error en servidor HTTP", slog.String("error", err.Error()))
-		os.Exit(1)
-	case sig := <-shutdownChan:
-		appLogger.Info("Señal de apagado recibida, iniciando graceful shutdown", slog.String("signal", sig.String()))
-
-		shutdownTimeout := 10 * time.Second
-		if err := app.ShutdownWithTimeout(shutdownTimeout); err != nil {
-			appLogger.Error("Error durante el apagado del servidor HTTP", slog.String("error", err.Error()))
-		} else {
-			appLogger.Info("Servidor HTTP detenido correctamente")
-		}
+	// Conectar pinger de Redis para health checks
+	database.Redis = &database.StoragePinger{
+		GetClient: redisStorage.Conn,
 	}
 
-	appLogger.Info("Apagado completado exitosamente")
+	// Store de sesiones con IdleTimeout y AbsoluteTimeout desde variables de entorno
+	store := session.NewStore(session.Config{
+		IdleTimeout:     config.Env.App.SessionIdleTimeout,
+		AbsoluteTimeout: config.Env.App.SessionAbsoluteTimeout,
+		Storage:         redisStorage,
+		CookieHTTPOnly:  true,
+		CookieSameSite:  "Lax",
+		CookieSecure:    config.Env.IsProduction(),
+	})
+
+	// 4. Inicializar acceso al store de sesiones en el paquete middleware
+	middleware.InitSessionStore(store)
+
+	// 5. Instanciar Fiber Web Server con manejador de errores uniforme
+	app := fiber.New(fiber.Config{
+		AppName:      config.Env.App.Name,
+		BodyLimit:    config.Env.App.BodyLimit,
+		ReadTimeout:  config.Env.App.ReadTimeout,
+		WriteTimeout: config.Env.App.WriteTimeout,
+		ErrorHandler: middleware.GlobalErrorHandler,
+	})
+
+	// 6. Middlewares globales (registrados antes de SetupRoutes para proteger todas las rutas)
+	// Cabeceras de seguridad: devSecurity o productionSecurity según APP_ENV
+	app.Use(middleware.Security(config.Env.App.Env))
+
+	// Request ID para trazabilidad
+	app.Use(requestid.New())
+
+	// Logger estructurado
+	app.Use(middleware.RequestLogger())
+
+	// Compresión de respuestas
+	app.Use(compress.New())
+
+	// ETag para optimización de caché
+	app.Use(etag.New())
+
+	// Límite global de peticiones (rate limiting)
+	app.Use(middleware.RateLimit(config.Env))
+
+	// 7. Configuración de rutas (rutas /api/v1)
+	router.SetupRoutes(app, store)
+
+	// 8. Servir archivos estáticos del frontend Vite si existe dist
+	if _, err := os.Stat("frontend/dist"); err == nil {
+		app.Use("/", static.New("frontend/dist"))
+	}
+
+	// SPA fallback: nunca responde a rutas /api (devuelve 404 JSON)
+	app.Get("*", func(c fiber.Ctx) error {
+		if strings.HasPrefix(c.Path(), "/api") {
+			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+				"code":    "NOT_FOUND",
+				"message": "Recurso no encontrado",
+			})
+		}
+		if _, err := os.Stat("frontend/dist/index.html"); err == nil {
+			return c.SendFile("frontend/dist/index.html")
+		}
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+			"code":    "NOT_FOUND",
+			"message": "Recurso no encontrado",
+		})
+	})
+
+	// 9. Iniciar servidor en el puerto configurado
+	log.Printf("Iniciando servidor en %s (entorno: %s)", config.Env.Port, config.Env.App.Env)
+	if err := app.Listen(config.Env.Port); err != nil {
+		log.Fatalf("Error iniciando servidor: %v", err)
+	}
 }

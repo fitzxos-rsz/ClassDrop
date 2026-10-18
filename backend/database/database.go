@@ -3,14 +3,36 @@ package database
 import (
 	"context"
 	"fmt"
+	"log"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"plataformaweb/backend/config"
 )
 
+// DB es la instancia global del pool de conexiones a PostgreSQL
+var DB *Postgres
+
 type Postgres struct {
 	Pool *pgxpool.Pool
+}
+
+// ConnectDB conecta a la base de datos usando la configuración de config.Env
+func ConnectDB() *Postgres {
+	if config.Env == nil {
+		if _, err := config.LoadConfig(); err != nil {
+			log.Fatalf("Error al cargar configuración en ConnectDB: %v", err)
+		}
+	}
+
+	ctx := context.Background()
+	pg, err := NewPostgres(ctx, &config.Env.DB)
+	if err != nil {
+		log.Fatalf("Error conectando a PostgreSQL: %v", err)
+	}
+
+	DB = pg
+	return pg
 }
 
 func NewPostgres(ctx context.Context, cfg *config.DBConfig) (*Postgres, error) {
@@ -41,6 +63,9 @@ func NewPostgres(ctx context.Context, cfg *config.DBConfig) (*Postgres, error) {
 }
 
 func (p *Postgres) Ping(ctx context.Context) error {
+	if p == nil || p.Pool == nil {
+		return fmt.Errorf("conexión de postgres no disponible")
+	}
 	ctxTimeout, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
 	return p.Pool.Ping(ctxTimeout)

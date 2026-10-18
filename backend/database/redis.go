@@ -9,6 +9,14 @@ import (
 	"plataformaweb/backend/config"
 )
 
+// Pinger define la interfaz para comprobar la conectividad
+type Pinger interface {
+	Ping(ctx context.Context) error
+}
+
+// Redis es la instancia global para health checks
+var Redis Pinger
+
 type RedisClient struct {
 	RDB *redis.Client
 }
@@ -42,4 +50,20 @@ func (c *RedisClient) Close() error {
 		return c.RDB.Close()
 	}
 	return nil
+}
+
+// StoragePinger adapta una conexión de storage/redis/v3 a la interfaz Pinger
+type StoragePinger struct {
+	GetClient func() redis.UniversalClient
+}
+
+func (s *StoragePinger) Ping(ctx context.Context) error {
+	if s == nil || s.GetClient == nil {
+		return fmt.Errorf("cliente de redis no configurado")
+	}
+	client := s.GetClient()
+	if client == nil {
+		return fmt.Errorf("conexión de redis no disponible")
+	}
+	return client.Ping(ctx).Err()
 }

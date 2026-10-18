@@ -2,51 +2,36 @@ package router
 
 import (
 	"github.com/gofiber/fiber/v3"
-	"github.com/gofiber/fiber/v3/middleware/recover"
-	"github.com/gofiber/fiber/v3/middleware/requestid"
-
-	"plataformaweb/backend/config"
+	"github.com/gofiber/fiber/v3/middleware/session"
+	"plataformaweb/backend/database"
 	"plataformaweb/backend/handler"
-	"plataformaweb/backend/middleware"
 )
 
-type RouterDependencies struct {
-	Config        *config.Config
-	HealthHandler *handler.HealthHandler
-}
+// SetupRoutes registra las rutas de la aplicación
+func SetupRoutes(app *fiber.App, s *session.Store) {
+	// Grupo base de la API REST v1
+	api := app.Group("/api/v1")
 
-func SetupApp(deps RouterDependencies) *fiber.App {
-	cfg := deps.Config
+	// 1. Health check (ruta pública)
+	var redisPinger handler.Pinger
+	if database.Redis != nil {
+		redisPinger = database.Redis
+	}
+	healthHandler := handler.NewHealthHandler(database.DB, redisPinger)
+	api.Get("/health", healthHandler.Check)
 
-	app := fiber.New(fiber.Config{
-		AppName:      cfg.App.Name,
-		BodyLimit:    cfg.App.BodyLimit,
-		ReadTimeout:  cfg.App.ReadTimeout,
-		WriteTimeout: cfg.App.WriteTimeout,
-		ErrorHandler: middleware.GlobalErrorHandler,
-	})
-
-	// 1. Recover middleware
-	app.Use(recover.New())
-
-	// 2. Request ID para trazabilidad
-	app.Use(requestid.New())
-
-	// 3. Logger estructurado
-	app.Use(middleware.RequestLogger())
-
-	// 4. Cabeceras de seguridad
-	app.Use(middleware.SecurityHeaders())
-
-	// 5. CORS con credenciales para origen explícito
-	app.Use(middleware.CORS(cfg))
-
-	// 6. Rate limiter global
-	app.Use(middleware.RateLimit(cfg))
-
-	// Rutas API v1
-	v1 := app.Group("/api/v1")
-	v1.Get("/health", deps.HealthHandler.Check)
-
-	return app
+	// Estructura preparada para futuros grupos por recurso (Prompt 3+):
+	//
+	// auth := api.Group("/auth")
+	// authHandler := handler.NewAuthHandler(s)
+	// auth.Post("/login", authHandler.Login)
+	// auth.Post("/logout", authHandler.Logout)
+	//
+	// equipos := api.Group("/equipos")
+	// equipoHandler := handler.NewEquipoHandler()
+	// equipos.Post("/", middleware.Validate, middleware.RequirePermission("gestionar_equipos"), equipoHandler.Create)
+	// equipos.Get("/", middleware.Validate, equipoHandler.GetAll)
+	// equipos.Get("/:id", middleware.Validate, equipoHandler.GetByID)
+	// equipos.Put("/:id", middleware.Validate, middleware.RequirePermission("gestionar_equipos"), equipoHandler.Update)
+	// equipos.Delete("/:id", middleware.Validate, middleware.RequirePermission("gestionar_equipos"), equipoHandler.Delete)
 }
