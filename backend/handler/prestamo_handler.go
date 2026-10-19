@@ -60,7 +60,7 @@ func (h *PrestamoHandler) Escanear(c fiber.Ctx) error {
 		}
 		var reservaID *uuid.UUID
 		var foundReserva uuid.UUID
-		e = tx.QueryRow(c.Context(), `SELECT id FROM reservas WHERE recurso_id=$1 AND recurso_tipo='equipo' AND profesor_id=$2 AND estado='confirmada' AND rango_horario @> now() LIMIT 1`, eq, u.ID).Scan(&foundReserva)
+		e = tx.QueryRow(c.Context(), `SELECT id FROM reservas WHERE recurso_id=$1 AND recurso_tipo='equipo' AND profesor_id=$2 AND estado='confirmada' AND rango_horario @> (now() AT TIME ZONE 'UTC') LIMIT 1`, eq, u.ID).Scan(&foundReserva)
 		if e == nil {
 			reservaID = &foundReserva
 		} else if e != pgx.ErrNoRows {
