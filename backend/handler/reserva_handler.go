@@ -20,8 +20,13 @@ type ReservaHandler struct{}
 func NewReservaHandler() *ReservaHandler { return &ReservaHandler{} }
 
 type reservaInput struct {
-	RecursoID                                             uuid.UUID `json:"recurso_id"`
-	RecursoTipo, Inicio, Fin, Tipo, Grupo, ReceptorNombre string
+	RecursoID      uuid.UUID `json:"recurso_id"`
+	RecursoTipo    string    `json:"recurso_tipo"`
+	Inicio         string    `json:"inicio"`
+	Fin            string    `json:"fin"`
+	Tipo           string    `json:"tipo"`
+	Grupo          string    `json:"grupo"`
+	ReceptorNombre string    `json:"receptor_nombre"`
 }
 
 func parseReserva(x reservaInput) (time.Time, time.Time, error) {

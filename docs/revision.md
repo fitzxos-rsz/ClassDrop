@@ -18,7 +18,7 @@ Cambio aplicado: el servicio `migrate` ejecuta Goose antes de iniciar la API de 
 
 Cambio aplicado: el servicio `seed` crea cuentas aisladas Profesor y Administrativo con Argon2id, después de migrar.
 
-Cambio aplicado: `make integration-http` valida login, cookie de sesión, CSRF, `/auth/me` y logout dentro de la red aislada.
+Cambio aplicado: `make integration-http` valida login, cookie de sesión, CSRF, reserva, rechazo de traslape, escaneo idempotente, devolución con doble confirmación, cierre forzado y logout dentro de la red aislada.
 
 Cambio aplicado: las migraciones de Goose agrupan los cuerpos de funciones y bloques `DO` con marcadores `StatementBegin` y `StatementEnd`; de este modo no se separan por sus puntos y coma internos.
 
