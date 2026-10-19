@@ -63,6 +63,8 @@ func SetupRoutes(app *fiber.App, s *session.Store) {
 	rolHandler := handler.NewRolHandler()
 	roles.Post("/", middleware.CSRF, rolHandler.Create)
 	roles.Put("/:id", middleware.CSRF, rolHandler.Update)
+	historial := handler.NewHistorialHandler()
+	api.Get("/equipos/:id/historial", middleware.Validate, middleware.RequirePermission("ver_historial"), historial.GetAll)
 
 	// Estructura preparada para futuros grupos por recurso (Prompt 3+):
 	//
