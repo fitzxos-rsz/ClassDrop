@@ -85,6 +85,13 @@ func SetupRoutes(app *fiber.App, s *session.Store) {
 	reservas.Get("/", middleware.RequirePermission("gestionar_usuarios"), reservaHandler.List)
 	reservas.Delete("/:id", middleware.CSRF, reservaHandler.Cancel)
 	equipos.Get("/:id/disponibilidad", reservaHandler.Disponibilidad)
+	prestamos := api.Group("/prestamos", middleware.Validate)
+	prestamoHandler := handler.NewPrestamoHandler()
+	prestamos.Post("/escanear", middleware.CSRF, prestamoHandler.Escanear)
+	prestamos.Patch("/:id/ubicacion", middleware.CSRF, prestamoHandler.Ubicacion)
+	prestamos.Post("/:id/devolver", middleware.CSRF, prestamoHandler.Devolver)
+	prestamos.Post("/:id/confirmar-devolucion", middleware.CSRF, prestamoHandler.Confirmar)
+	prestamos.Post("/:id/cierre-forzado", middleware.RequirePermission("cierre_forzado"), middleware.CSRF, prestamoHandler.CierreForzado)
 
 	// Estructura preparada para futuros grupos por recurso (Prompt 3+):
 	//
