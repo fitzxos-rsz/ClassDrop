@@ -16,6 +16,8 @@ Cambio aplicado: `docker-compose.integration.yml` usa un proyecto, red y almacen
 
 Cambio aplicado: el servicio `migrate` ejecuta Goose antes de iniciar la API de integración.
 
+Cambio aplicado: el servicio `seed` crea cuentas aisladas Profesor y Administrativo con Argon2id, después de migrar.
+
 ## Altos
 
 1. Las imágenes Docker usan etiquetas flotantes y Compose contiene credenciales de desarrollo por defecto.

@@ -40,6 +40,25 @@ services:
       postgres: {condition: service_healthy}
     restart: "no"
 
+  seed:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile.migrate
+    command: ["go", "run", "./backend/cmd/seed-integration"]
+    environment:
+      APP_ENV: test
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_USER: test_app
+      DB_PASSWORD: test_only_password
+      DB_NAME: plataforma_test
+      DB_SSLMODE: disable
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    restart: "no"
+
   app:
     build:
       context: .
@@ -60,7 +79,7 @@ services:
     depends_on:
       postgres: {condition: service_healthy}
       redis: {condition: service_healthy}
-      migrate: {condition: service_completed_successfully}
+      seed: {condition: service_completed_successfully}
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8080/api/v1/health"]
       interval: 3s
