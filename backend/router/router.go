@@ -51,6 +51,19 @@ func SetupRoutes(app *fiber.App, s *session.Store) {
 	auth.Get("/me", middleware.Validate, authHandler.Me)
 	auth.Post("/cambiar-password", middleware.Validate, middleware.CSRF, authHandler.ChangePassword)
 
+	usuarios := api.Group("/usuarios", middleware.Validate, middleware.RequirePermission("gestionar_usuarios"))
+	usuarioHandler := handler.NewUsuarioHandler()
+	usuarios.Post("/", middleware.CSRF, usuarioHandler.Create)
+	usuarios.Get("/", usuarioHandler.List)
+	usuarios.Patch("/:id", middleware.CSRF, usuarioHandler.Update)
+	usuarios.Patch("/:id/activo", middleware.CSRF, usuarioHandler.Active)
+	usuarios.Post("/:id/restablecer-password", middleware.CSRF, usuarioHandler.Reset)
+	usuarios.Put("/:id/roles", middleware.CSRF, usuarioHandler.Roles)
+	roles := api.Group("/roles", middleware.Validate, middleware.RequirePermission("gestionar_usuarios"))
+	rolHandler := handler.NewRolHandler()
+	roles.Post("/", middleware.CSRF, rolHandler.Create)
+	roles.Put("/:id", middleware.CSRF, rolHandler.Update)
+
 	// Estructura preparada para futuros grupos por recurso (Prompt 3+):
 	//
 	// auth := api.Group("/auth")

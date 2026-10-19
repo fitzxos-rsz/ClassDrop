@@ -1,0 +1,121 @@
+package handler
+
+import (
+	"github.com/gofiber/fiber/v3"
+	"github.com/google/uuid"
+	"plataformaweb/backend/database"
+	"plataformaweb/backend/domain"
+	"plataformaweb/backend/middleware"
+	"plataformaweb/backend/repository"
+	"plataformaweb/backend/service"
+	"strconv"
+)
+
+type UsuarioHandler struct {
+	repo *repository.AdminRepository
+	svc  *service.AdminService
+}
+
+func NewUsuarioHandler() *UsuarioHandler {
+	var r *repository.AdminRepository
+	if database.DB != nil {
+		r = repository.NewAdminRepository(database.DB.Pool)
+	}
+	return &UsuarioHandler{r, service.NewAdminService(r)}
+}
+
+type userInput struct {
+	Nombre string      `json:"nombre"`
+	Email  string      `json:"email"`
+	Roles  []uuid.UUID `json:"roles"`
+}
+
+func (h *UsuarioHandler) Create(c fiber.Ctx) error {
+	var x userInput
+	if e := c.Bind().Body(&x); e != nil {
+		return domain.NewBadRequestError("Datos inválidos", nil)
+	}
+	id, p, e := h.svc.CreateUser(c.Context(), x.Nombre, x.Email)
+	if e != nil {
+		return e
+	}
+	if len(x.Roles) > 0 {
+		if e = h.svc.SetRoles(c.Context(), id, x.Roles); e != nil {
+			return e
+		}
+	}
+	return c.Status(201).JSON(fiber.Map{"id": id, "password_temporal": p})
+}
+func (h *UsuarioHandler) List(c fiber.Ctx) error {
+	p, _ := strconv.Atoi(c.Query("page", "1"))
+	if p < 1 {
+		p = 1
+	}
+	l, _ := strconv.Atoi(c.Query("limit", "20"))
+	if l < 1 || l > 100 {
+		l = 20
+	}
+	x, e := h.repo.ListUsers(c.Context(), c.Query("q"), l, (p-1)*l)
+	if e != nil {
+		return domain.NewInternalError(e)
+	}
+	return c.JSON(fiber.Map{"items": x, "page": p, "limit": l})
+}
+func (h *UsuarioHandler) Update(c fiber.Ctx) error {
+	id, e := uuid.Parse(c.Params("id"))
+	if e != nil {
+		return domain.NewBadRequestError("ID inválido", nil)
+	}
+	var x userInput
+	if e = c.Bind().Body(&x); e != nil {
+		return domain.NewBadRequestError("Datos inválidos", nil)
+	}
+	if e = h.repo.UpdateUser(c.Context(), id, x.Nombre, x.Email); e != nil {
+		return domain.NewInternalError(e)
+	}
+	return c.SendStatus(204)
+}
+func (h *UsuarioHandler) Active(c fiber.Ctx) error {
+	id, e := uuid.Parse(c.Params("id"))
+	if e != nil {
+		return domain.NewBadRequestError("ID inválido", nil)
+	}
+	var x struct {
+		Activo bool `json:"activo"`
+	}
+	if e = c.Bind().Body(&x); e != nil {
+		return domain.NewBadRequestError("Datos inválidos", nil)
+	}
+	a := c.Locals(middleware.UserLocalKey).(*domain.UsuarioAuth)
+	if e = h.svc.SetActive(c.Context(), a.ID, id, x.Activo); e != nil {
+		return e
+	}
+	return c.SendStatus(204)
+}
+func (h *UsuarioHandler) Reset(c fiber.Ctx) error {
+	id, e := uuid.Parse(c.Params("id"))
+	if e != nil {
+		return domain.NewBadRequestError("ID inválido", nil)
+	}
+	p, e := h.svc.Reset(c.Context(), id)
+	if e != nil {
+		return e
+	}
+	return c.JSON(fiber.Map{"password_temporal": p})
+}
+func (h *UsuarioHandler) Roles(c fiber.Ctx) error {
+	id, e := uuid.Parse(c.Params("id"))
+	if e != nil {
+		return domain.NewBadRequestError("ID inválido", nil)
+	}
+	var x struct {
+		Roles []uuid.UUID `json:"roles"`
+	}
+	if e = c.Bind().Body(&x); e != nil {
+		return domain.NewBadRequestError("Datos inválidos", nil)
+	}
+	if e = h.svc.SetRoles(c.Context(), id, x.Roles); e != nil {
+		return e
+	}
+	return c.SendStatus(204)
+}
