@@ -1,4 +1,4 @@
-.PHONY: build run test integration-test vet docker-up docker-down docker-logs health clean
+.PHONY: build run test integration-test integration-up integration-down vet docker-up docker-down docker-logs health clean
 
 APP_NAME=plataforma-web
 BIN_DIR=bin
@@ -18,6 +18,12 @@ test:
 integration-test:
 	@echo "Ejecutando integración contra PostgreSQL y Redis reales..."
 	@RUN_INTEGRATION=1 go test -tags=integration -v ./backend/database
+
+integration-up:
+	@docker compose -f docker-compose.integration.yml up -d --build
+
+integration-down:
+	@docker compose -f docker-compose.integration.yml down -v
 
 vet:
 	@echo "Ejecutando go vet..."

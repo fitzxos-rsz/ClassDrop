@@ -12,6 +12,10 @@ Fecha: 2026-10-18. Estado: **no apto aún para entrega MVP**.
 
 Cambio aplicado: se añadió una prueba de conectividad de integración opcional y `make integration-test`; requiere servicios reales y `RUN_INTEGRATION=1`.
 
+Cambio aplicado: `docker-compose.integration.yml` usa un proyecto, red y almacenamiento temporal aislados. No publica puertos ni reutiliza volúmenes del entorno de desarrollo.
+
+Cambio aplicado: el servicio `migrate` ejecuta Goose antes de iniciar la API de integración.
+
 ## Altos
 
 1. Las imágenes Docker usan etiquetas flotantes y Compose contiene credenciales de desarrollo por defecto.
