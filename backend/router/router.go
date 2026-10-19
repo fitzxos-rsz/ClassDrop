@@ -82,7 +82,7 @@ func SetupRoutes(app *fiber.App, s *session.Store) {
 	reservaHandler := handler.NewReservaHandler()
 	reservas.Post("/", middleware.RequirePermission("crear_reserva"), middleware.CSRF, reservaHandler.Create)
 	reservas.Get("/mias", reservaHandler.Mias)
-	reservas.Get("/", middleware.RequirePermission("gestionar_usuarios"), reservaHandler.List)
+	reservas.Get("/", middleware.RequirePermission("gestionar_reservas"), reservaHandler.List)
 	reservas.Delete("/:id", middleware.CSRF, reservaHandler.Cancel)
 	equipos.Get("/:id/disponibilidad", reservaHandler.Disponibilidad)
 	prestamos := api.Group("/prestamos", middleware.Validate)

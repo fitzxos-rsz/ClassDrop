@@ -68,7 +68,7 @@ func (h *PrestamoHandler) Escanear(c fiber.Ctx) error {
 		return service.RegistrarMovimiento(c.Context(), tx, service.MovimientoInput{EquipoID: eq, UsuarioID: u.ID, Accion: domain.MovimientoPrestamoIniciado, EstadoAnterior: "disponible", EstadoNuevo: "en_uso"})
 	})
 	if e != nil {
-		return domain.NewBadRequestError(e.Error(), nil)
+		return domain.NewBadRequestError("No se pudo iniciar el préstamo", nil)
 	}
 	return c.Status(201).JSON(fiber.Map{"id": loan})
 }

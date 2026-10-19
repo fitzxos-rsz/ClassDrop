@@ -53,7 +53,7 @@ func (h *ReservaHandler) Create(c fiber.Ctx) error {
 	actor := c.Locals(middleware.UserLocalKey).(*domain.UsuarioAuth)
 	prof := actor.ID
 	if raw := c.Query("profesor_id"); raw != "" {
-		if !has(actor.Permisos, "gestionar_usuarios") {
+		if !has(actor.Permisos, "gestionar_reservas") {
 			return domain.NewForbiddenError("No puede crear reservas para otro usuario")
 		}
 		prof, e = uuid.Parse(raw)
@@ -139,10 +139,10 @@ func (h *ReservaHandler) Mias(c fiber.Ctx) error { return h.list(c, true) }
 func (h *ReservaHandler) List(c fiber.Ctx) error { return h.list(c, false) }
 func (h *ReservaHandler) list(c fiber.Ctx, mine bool) error {
 	u := c.Locals(middleware.UserLocalKey).(*domain.UsuarioAuth)
-	q := `SELECT id,fecha,rango_horario,tipo_clase,grupo,recurso_codigo,ubicacion,profesor_nombre,estado,vencido FROM v_reservas_detalle WHERE ($1::uuid IS NULL OR id=id)`
-	args := []any{nil}
+	q := `SELECT v.id,v.fecha,v.rango_horario,v.tipo_clase,v.grupo,v.recurso_codigo,v.ubicacion,v.profesor_nombre,v.estado,v.vencido FROM v_reservas_detalle v JOIN reservas r ON r.id=v.id WHERE true`
+	args := []any{}
 	if mine {
-		q += ` AND profesor_nombre=(SELECT nombre FROM usuarios WHERE id=$2)`
+		q += ` AND r.profesor_id=$1`
 		args = append(args, u.ID)
 	}
 	rows, e := database.DB.Pool.Query(c.Context(), q, args...)
@@ -170,7 +170,7 @@ func (h *ReservaHandler) Cancel(c fiber.Ctx) error {
 		return domain.NewBadRequestError("ID inválido", nil)
 	}
 	u := c.Locals(middleware.UserLocalKey).(*domain.UsuarioAuth)
-	admin := has(u.Permisos, "gestionar_usuarios")
+	admin := has(u.Permisos, "gestionar_reservas")
 	var n pgconn.CommandTag
 	if admin {
 		n, e = database.DB.Pool.Exec(c.Context(), `UPDATE reservas SET estado='cancelada' WHERE id=$1 AND estado='confirmada'`, id)
