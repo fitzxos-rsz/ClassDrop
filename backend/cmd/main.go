@@ -7,6 +7,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/compress"
+	"github.com/gofiber/fiber/v3/middleware/cors"
 	"github.com/gofiber/fiber/v3/middleware/etag"
 	"github.com/gofiber/fiber/v3/middleware/requestid"
 	"github.com/gofiber/fiber/v3/middleware/session"
@@ -49,7 +50,7 @@ func main() {
 		Storage:         redisStorage,
 		CookieHTTPOnly:  true,
 		CookieSameSite:  "Lax",
-		CookieSecure:    config.Env.IsProduction(),
+		CookieSecure:    config.Env.App.SessionCookieSecure,
 	})
 
 	// 4. Inicializar acceso al store de sesiones en el paquete middleware
@@ -67,6 +68,12 @@ func main() {
 	// 6. Middlewares globales (registrados antes de SetupRoutes para proteger todas las rutas)
 	// Cabeceras de seguridad: devSecurity o productionSecurity según APP_ENV
 	app.Use(middleware.Security(config.Env.App.Env))
+	app.Use(cors.New(cors.Config{
+		AllowOrigins:     []string{config.Env.App.CORSOrigin},
+		AllowMethods:     []string{"GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"},
+		AllowHeaders:     []string{"Content-Type", "X-CSRF-Token", "X-Request-ID"},
+		AllowCredentials: true,
+	}))
 
 	// Request ID para trazabilidad
 	app.Use(requestid.New())

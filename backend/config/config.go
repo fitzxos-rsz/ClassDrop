@@ -37,7 +37,10 @@ type AppConfig struct {
 	RateLimitExpiration    time.Duration
 	SessionIdleTimeout     time.Duration
 	SessionAbsoluteTimeout time.Duration
+	SessionCookieSecure    bool
 	Timezone               string
+	LoginRateLimitMax      int
+	LoginRateLimitWindow   time.Duration
 }
 
 type DBConfig struct {
@@ -95,7 +98,10 @@ func LoadConfig() (*Config, error) {
 			RateLimitExpiration:    getEnvDuration("APP_RATE_LIMIT_EXPIRATION", 1*time.Minute),
 			SessionIdleTimeout:     getEnvDuration("SESSION_IDLE_TIMEOUT", 30*time.Minute),
 			SessionAbsoluteTimeout: getEnvDuration("SESSION_ABSOLUTE_TIMEOUT", 24*time.Hour),
+			SessionCookieSecure:    getEnvBool("SESSION_COOKIE_SECURE", strings.EqualFold(getEnv("APP_ENV", "development"), "production")),
 			Timezone:               getEnv("TIMEZONE", "UTC"),
+			LoginRateLimitMax:      getEnvInt("LOGIN_RATE_LIMIT_MAX", 5),
+			LoginRateLimitWindow:   getEnvDuration("LOGIN_RATE_LIMIT_WINDOW", 15*time.Minute),
 		},
 		DB: DBConfig{
 			Host:            getEnv("DB_HOST", "localhost"),
@@ -151,6 +157,12 @@ func (c *Config) Validate() error {
 	if c.Redis.Port < 1 || c.Redis.Port > 65535 {
 		return fmt.Errorf("REDIS_PORT inválido: %d", c.Redis.Port)
 	}
+	if c.App.SessionAbsoluteTimeout < c.App.SessionIdleTimeout {
+		return fmt.Errorf("SESSION_ABSOLUTE_TIMEOUT debe ser mayor o igual a SESSION_IDLE_TIMEOUT")
+	}
+	if c.App.LoginRateLimitMax < 1 || c.App.LoginRateLimitWindow <= 0 {
+		return fmt.Errorf("configuración de límite de inicio de sesión inválida")
+	}
 
 	return nil
 }
@@ -175,6 +187,15 @@ func getEnvDuration(key string, defaultVal time.Duration) time.Duration {
 	if val, ok := os.LookupEnv(key); ok && val != "" {
 		if dur, err := time.ParseDuration(val); err == nil {
 			return dur
+		}
+	}
+	return defaultVal
+}
+
+func getEnvBool(key string, defaultVal bool) bool {
+	if val, ok := os.LookupEnv(key); ok && val != "" {
+		if boolVal, err := strconv.ParseBool(val); err == nil {
+			return boolVal
 		}
 	}
 	return defaultVal

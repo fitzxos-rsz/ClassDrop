@@ -1,13 +1,19 @@
 version: "2"
-sql:
-  - engine: "postgresql"
+packages:
+  - name: "db"
+    path: "backend/database/sqlc"
+    engine: "postgresql"
     schema: "backend/database/migrations"
     queries: "backend/database/queries"
-    gen:
-      go:
-        package: "sqlc"
-        out: "backend/database/sqlc"
-        sql_package: "pgx/v5"
-        emit_json_tags: true
-        emit_empty_slices: true
-        emit_exact_table_names: false
+    emit_json_tags: true
+    emit_prepared_queries: false
+    emit_interface: false
+    emit_exact_table_names: false
+    emit_empty_slices: true
+    emit_result_struct_pointers: true
+    go_package: "github.com/yourorg/PlataformaWEB/backend/database/sqlc"
+    overridable_types:
+      - dbtype: "uuid"
+        go_type: "github.com/google/uuid.UUID"
+      - dbtype: "timestamptz"
+        go_type: "time.Time"
