@@ -84,6 +84,7 @@ func SetupRoutes(app *fiber.App, s *session.Store) {
 	reservas.Get("/mias", reservaHandler.Mias)
 	reservas.Get("/", middleware.RequirePermission("gestionar_usuarios"), reservaHandler.List)
 	reservas.Delete("/:id", middleware.CSRF, reservaHandler.Cancel)
+	equipos.Get("/:id/disponibilidad", reservaHandler.Disponibilidad)
 
 	// Estructura preparada para futuros grupos por recurso (Prompt 3+):
 	//

@@ -6,6 +6,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"plataformaweb/backend/config"
 	"plataformaweb/backend/database"
 	"plataformaweb/backend/domain"
 	"plataformaweb/backend/middleware"
@@ -62,6 +63,13 @@ func (h *ReservaHandler) Create(c fiber.Ctx) error {
 	}
 	var id uuid.UUID
 	e = database.WithTx(c.Context(), database.DB.Pool, func(tx pgx.Tx) error {
+		var active int
+		if e := tx.QueryRow(c.Context(), `SELECT count(*) FROM reservas WHERE profesor_id=$1 AND estado='confirmada' AND upper(rango_horario)>now()`, prof).Scan(&active); e != nil {
+			return e
+		}
+		if active >= config.Env.App.MaxActiveReservations {
+			return domain.NewBadRequestError("Alcanzó el límite de reservas activas", nil)
+		}
 		if x.RecursoTipo == "equipo" {
 			var estado string
 			var fijo bool
@@ -89,6 +97,43 @@ func (h *ReservaHandler) Create(c fiber.Ctx) error {
 		return e
 	}
 	return c.Status(201).JSON(fiber.Map{"id": id})
+}
+func (h *ReservaHandler) Disponibilidad(c fiber.Ctx) error {
+	id, e := uuid.Parse(c.Params("id"))
+	if e != nil {
+		return domain.NewBadRequestError("ID inválido", nil)
+	}
+	from, e := time.Parse(time.RFC3339, c.Query("desde"))
+	if e != nil {
+		return domain.NewBadRequestError("desde debe ser RFC3339", nil)
+	}
+	to, e := time.Parse(time.RFC3339, c.Query("hasta"))
+	if e != nil || !to.After(from) || to.Sub(from) > 7*24*time.Hour {
+		return domain.NewBadRequestError("hasta inválido", nil)
+	}
+	rows, e := database.DB.Pool.Query(c.Context(), `SELECT lower(rango_horario),upper(rango_horario) FROM reservas WHERE recurso_id=$1 AND recurso_tipo='equipo' AND estado='confirmada' AND rango_horario && tsrange($2,$3,'[)') ORDER BY rango_horario`, id, from.Format("2006-01-02 15:04:05"), to.Format("2006-01-02 15:04:05"))
+	if e != nil {
+		return domain.NewInternalError(e)
+	}
+	defer rows.Close()
+	cursor := from
+	holes := []fiber.Map{}
+	for rows.Next() {
+		var a, b time.Time
+		if e = rows.Scan(&a, &b); e != nil {
+			return domain.NewInternalError(e)
+		}
+		if a.After(cursor) {
+			holes = append(holes, fiber.Map{"inicio": cursor, "fin": a})
+		}
+		if b.After(cursor) {
+			cursor = b
+		}
+	}
+	if cursor.Before(to) {
+		holes = append(holes, fiber.Map{"inicio": cursor, "fin": to})
+	}
+	return c.JSON(fiber.Map{"equipo_id": id, "huecos": holes})
 }
 func (h *ReservaHandler) Mias(c fiber.Ctx) error { return h.list(c, true) }
 func (h *ReservaHandler) List(c fiber.Ctx) error { return h.list(c, false) }
