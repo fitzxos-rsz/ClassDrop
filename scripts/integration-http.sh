@@ -25,8 +25,10 @@ post_json() {
 
 admin_login='{"email":"admin.integration@test.local","password":"Admin-test-2026"}'
 professor_login='{"email":"profesor.integration@test.local","password":"Professor-test-2026"}'
+second_professor_login='{"email":"profesor2.integration@test.local","password":"Professor2-test-2026"}'
 admin_cookie=/tmp/integration-admin.cookies
 professor_cookie=/tmp/integration-professor.cookies
+second_professor_cookie=/tmp/integration-professor2.cookies
 professor_csrf=''
 reservation_id=''
 
@@ -41,9 +43,12 @@ login "$admin_cookie" "$admin_login"
 admin_csrf="$login_csrf"
 login "$professor_cookie" "$professor_login"
 professor_csrf="$login_csrf"
+login "$second_professor_cookie" "$second_professor_login"
+second_professor_csrf="$login_csrf"
 
 run_app "curl -fsS -b $admin_cookie $api/auth/me" | grep -q 'admin.integration@test.local'
 run_app "curl -fsS -b $professor_cookie $api/auth/me" | grep -q 'profesor.integration@test.local'
+run_app "curl -fsS -b $second_professor_cookie $api/auth/me" | grep -q 'profesor2.integration@test.local'
 
 locations="$(run_app "curl -fsS -b $admin_cookie $api/ubicaciones/")"
 location_id="$(json_value "$locations" id)"
@@ -83,6 +88,10 @@ loan_id="$(json_value "$loan_first" id)"
 loan_second="$(post_json "$professor_cookie" "$professor_csrf" "$scan_body" "$api/prestamos/escanear")"
 [ "$(json_value "$loan_second" id)" = "$loan_id" ]
 
+# IDOR: otro profesor no puede modificar ni devolver un préstamo ajeno.
+run_app "curl -sS -o /dev/null -w '%{http_code}' -b $second_professor_cookie -H 'Content-Type: application/json' -H 'X-CSRF-Token: $second_professor_csrf' --data '{\"ubicacion_id\":\"$location_id\"}' -X PATCH $api/prestamos/$loan_id/ubicacion" | grep -qx 403
+run_app "curl -sS -o /dev/null -w '%{http_code}' -b $second_professor_cookie -H 'X-CSRF-Token: $second_professor_csrf' -X POST $api/prestamos/$loan_id/devolver" | grep -qx 403
+
 run_app "curl -fsS -o /dev/null -w '%{http_code}' -b $professor_cookie -H 'Content-Type: application/json' -H 'X-CSRF-Token: $professor_csrf' --data '{\"ubicacion_id\":\"$location_id\"}' -X PATCH $api/prestamos/$loan_id/ubicacion" | grep -qx 204
 run_app "curl -fsS -o /dev/null -w '%{http_code}' -b $professor_cookie -H 'X-CSRF-Token: $professor_csrf' -X POST $api/prestamos/$loan_id/devolver" | grep -qx 204
 run_app "curl -fsS -o /dev/null -w '%{http_code}' -b $admin_cookie -H 'X-CSRF-Token: $admin_csrf' -X POST $api/prestamos/$loan_id/confirmar-devolucion" | grep -qx 204
@@ -96,5 +105,6 @@ run_app "curl -fsS -o /dev/null -w '%{http_code}' -b $professor_cookie -H 'X-CSR
 reservation_id=''
 run_app "curl -fsS -o /dev/null -w '%{http_code}' -b $admin_cookie -H 'X-CSRF-Token: $admin_csrf' -X POST $api/auth/logout" | grep -qx 204
 run_app "curl -fsS -o /dev/null -w '%{http_code}' -b $professor_cookie -H 'X-CSRF-Token: $professor_csrf' -X POST $api/auth/logout" | grep -qx 204
+run_app "curl -fsS -o /dev/null -w '%{http_code}' -b $second_professor_cookie -H 'X-CSRF-Token: $second_professor_csrf' -X POST $api/auth/logout" | grep -qx 204
 
 echo 'HTTP integration authentication, reservation and loan flows: PASS'

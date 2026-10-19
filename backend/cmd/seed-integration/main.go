@@ -19,7 +19,11 @@ func main() {
 		log.Fatal(e)
 	}
 	defer c.Close(context.Background())
-	for _, u := range []struct{ n, e, p, r string }{{"Profesor integración", "profesor.integration@test.local", "Professor-test-2026", "Profesor"}, {"Administrativo integración", "admin.integration@test.local", "Admin-test-2026", "Administrativo"}} {
+	for _, u := range []struct{ n, e, p, r string }{
+		{"Profesor integración", "profesor.integration@test.local", "Professor-test-2026", "Profesor"},
+		{"Profesor integración dos", "profesor2.integration@test.local", "Professor2-test-2026", "Profesor"},
+		{"Administrativo integración", "admin.integration@test.local", "Admin-test-2026", "Administrativo"},
+	} {
 		h, e := service.HashPassword(u.p)
 		if e != nil {
 			log.Fatal(e)
