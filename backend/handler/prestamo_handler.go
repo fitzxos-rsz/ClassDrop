@@ -131,17 +131,16 @@ func (h *PrestamoHandler) confirm(c fiber.Ctx, mark bool) error {
 		} else {
 			ca = true
 		}
-		state := "pendiente_confirmacion"
+		loanState := "activo"
+		equipmentState := "pendiente_confirmacion"
 		if cp && ca {
-			state = "devuelto"
+			loanState = "devuelto"
+			equipmentState = "disponible"
 		}
-		if _, e := tx.Exec(c.Context(), `UPDATE prestamos SET confirmacion_profesor=$2,confirmacion_admin=$3,estado=$4,devolucion=CASE WHEN $4='devuelto' THEN now() ELSE devolucion END WHERE id=$1`, id, cp, ca, state); e != nil {
+		if _, e := tx.Exec(c.Context(), `UPDATE prestamos SET confirmacion_profesor=$2,confirmacion_admin=$3,estado=$4::loan_state,devolucion=CASE WHEN $4::loan_state='devuelto'::loan_state THEN now() ELSE devolucion END WHERE id=$1`, id, cp, ca, loanState); e != nil {
 			return e
 		}
-		if state == "devuelto" {
-			return updateUnit(c, tx, eq, "disponible", nil)
-		}
-		return updateUnit(c, tx, eq, "pendiente_confirmacion", nil)
+		return updateUnit(c, tx, eq, equipmentState, nil)
 	})
 	if e != nil {
 		return e

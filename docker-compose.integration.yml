@@ -76,6 +76,8 @@ services:
       REDIS_PORT: "6379"
       SESSION_COOKIE_SECURE: "false"
       FRONT_URL: http://localhost:5173
+      # Da margen a reintentos de pruebas; producción conserva su límite configurado.
+      MAX_ACTIVE_RESERVATIONS: "100"
     depends_on:
       postgres: {condition: service_healthy}
       redis: {condition: service_healthy}
