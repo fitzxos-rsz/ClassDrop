@@ -16,6 +16,7 @@ CREATE INDEX idx_prestamos_profesor ON prestamos (profesor_id);
 CREATE INDEX idx_movimientos_equipo ON movimientos (equipo_id);
 
 -- Trigger function for updated_at
+-- +goose StatementBegin
 CREATE OR REPLACE FUNCTION set_updated_at()
 RETURNS TRIGGER AS $$
 BEGIN
@@ -23,8 +24,10 @@ BEGIN
     RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;
+-- +goose StatementEnd
 
 -- Apply trigger to tables with actualizado_en
+-- +goose StatementBegin
 DO $$
 DECLARE r RECORD;
 BEGIN
@@ -34,8 +37,10 @@ BEGIN
         EXECUTE format('CREATE TRIGGER trg_%I_updated BEFORE UPDATE ON %I FOR EACH ROW EXECUTE FUNCTION set_updated_at();', r.tablename, r.tablename);
     END LOOP;
 END $$;
+-- +goose StatementEnd
 
 -- Trigger to reject reservation on fixed classroom equipment
+-- +goose StatementBegin
 CREATE OR REPLACE FUNCTION prevent_fixed_equipment_reservation()
 RETURNS TRIGGER AS $$
 DECLARE is_fixed BOOLEAN;
@@ -51,10 +56,12 @@ BEGIN
     RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;
+-- +goose StatementEnd
 
 CREATE TRIGGER trg_reserva_fixed_check BEFORE INSERT ON reservas FOR EACH ROW EXECUTE FUNCTION prevent_fixed_equipment_reservation();
 
 -- Cambiar roles o desactivar una cuenta revoca las sesiones existentes al incrementar su versión.
+-- +goose StatementBegin
 CREATE OR REPLACE FUNCTION bump_user_session_version()
 RETURNS TRIGGER AS $$
 BEGIN
@@ -72,6 +79,7 @@ BEGIN
     RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;
+-- +goose StatementEnd
 
 CREATE TRIGGER trg_usuario_session_version BEFORE UPDATE OF activo ON usuarios
 FOR EACH ROW EXECUTE FUNCTION bump_user_session_version();

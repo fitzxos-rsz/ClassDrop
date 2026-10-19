@@ -4,6 +4,7 @@ ALTER TABLE roles ALTER COLUMN nombre TYPE TEXT USING nombre::TEXT;
 DROP TYPE rol_nombre;
 CREATE UNIQUE INDEX idx_roles_nombre_ci ON roles (lower(nombre));
 
+-- +goose StatementBegin
 CREATE OR REPLACE FUNCTION prevent_last_active_admin()
 RETURNS TRIGGER AS $$
 DECLARE remaining_admins INTEGER;
@@ -19,6 +20,7 @@ BEGIN
   END IF;
   RETURN COALESCE(NEW,OLD);
 END; $$ LANGUAGE plpgsql;
+-- +goose StatementEnd
 CREATE TRIGGER trg_no_last_admin_user BEFORE UPDATE OF activo ON usuarios FOR EACH ROW EXECUTE FUNCTION prevent_last_active_admin();
 CREATE TRIGGER trg_no_last_admin_role BEFORE DELETE ON usuario_rol FOR EACH ROW EXECUTE FUNCTION prevent_last_active_admin();
 -- +goose Down

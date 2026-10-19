@@ -7,7 +7,9 @@ ALTER TABLE movimientos ADD COLUMN ubicacion_anterior_id UUID REFERENCES ubicaci
 ALTER TABLE movimientos ADD COLUMN ubicacion_nueva_id UUID REFERENCES ubicaciones(id) ON DELETE RESTRICT;
 ALTER TABLE movimientos ADD COLUMN nota TEXT;
 CREATE INDEX idx_movimientos_accion_fecha ON movimientos (equipo_id, accion, creado_en DESC);
+-- +goose StatementBegin
 CREATE OR REPLACE FUNCTION reject_movimiento_mutation() RETURNS TRIGGER AS $$ BEGIN RAISE EXCEPTION 'El historial de movimientos es inmutable'; END; $$ LANGUAGE plpgsql;
+-- +goose StatementEnd
 CREATE TRIGGER trg_movimientos_inmutables BEFORE UPDATE OR DELETE ON movimientos FOR EACH ROW EXECUTE FUNCTION reject_movimiento_mutation();
 REVOKE UPDATE, DELETE ON movimientos FROM PUBLIC;
 -- +goose Down

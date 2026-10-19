@@ -19,16 +19,19 @@ DROP TABLE kit_equipo;
 CREATE INDEX idx_equipos_kit ON equipos(kit_id) WHERE kit_id IS NOT NULL;
 CREATE INDEX idx_kits_ubicacion ON kits(ubicacion_id);
 
+-- +goose StatementBegin
 CREATE OR REPLACE FUNCTION sync_kit_components()
 RETURNS TRIGGER AS $$
 BEGIN
   UPDATE equipos SET estado=NEW.estado, ubicacion_id=NEW.ubicacion_id WHERE kit_id=NEW.id;
   RETURN NEW;
 END; $$ LANGUAGE plpgsql;
+-- +goose StatementEnd
 CREATE TRIGGER trg_sync_kit_components AFTER UPDATE OF estado, ubicacion_id ON kits
 FOR EACH ROW EXECUTE FUNCTION sync_kit_components();
 
 -- Evita que un componente diverja del estado o ubicación de su kit.
+-- +goose StatementBegin
 CREATE OR REPLACE FUNCTION enforce_kit_component_consistency()
 RETURNS TRIGGER AS $$
 DECLARE kit_estado equipment_state; kit_ubicacion UUID;
@@ -42,6 +45,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END; $$ LANGUAGE plpgsql;
+-- +goose StatementEnd
 CREATE TRIGGER trg_enforce_kit_component BEFORE INSERT OR UPDATE OF kit_id,estado,ubicacion_id ON equipos
 FOR EACH ROW EXECUTE FUNCTION enforce_kit_component_consistency();
 

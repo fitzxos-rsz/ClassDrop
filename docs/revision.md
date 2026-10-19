@@ -20,6 +20,8 @@ Cambio aplicado: el servicio `seed` crea cuentas aisladas Profesor y Administrat
 
 Cambio aplicado: `make integration-http` valida login, cookie de sesión, CSRF, `/auth/me` y logout dentro de la red aislada.
 
+Cambio aplicado: las migraciones de Goose agrupan los cuerpos de funciones y bloques `DO` con marcadores `StatementBegin` y `StatementEnd`; de este modo no se separan por sus puntos y coma internos.
+
 ## Altos
 
 1. Las imágenes Docker usan etiquetas flotantes y Compose contiene credenciales de desarrollo por defecto.
