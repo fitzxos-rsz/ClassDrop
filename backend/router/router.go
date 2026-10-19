@@ -74,6 +74,10 @@ func SetupRoutes(app *fiber.App, s *session.Store) {
 	equipos.Get("/por-codigo/:codigo", inventario.PorCodigo)
 	equipos.Get("/:id/qr.png", inventario.QR)
 	equipos.Post("/", middleware.RequirePermission("gestionar_equipos"), middleware.CSRF, inventario.CreateEquipo)
+	equipos.Patch("/:id", middleware.RequirePermission("gestionar_equipos"), middleware.CSRF, inventario.UpdateEquipo)
+	equipos.Patch("/:id/estado", middleware.RequirePermission("gestionar_equipos"), middleware.CSRF, inventario.CambiarEstado)
+	kits := api.Group("/kits", middleware.Validate, middleware.RequirePermission("gestionar_equipos"))
+	kits.Post("/", middleware.CSRF, inventario.CreateKit)
 
 	// Estructura preparada para futuros grupos por recurso (Prompt 3+):
 	//
