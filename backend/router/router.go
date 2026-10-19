@@ -78,6 +78,12 @@ func SetupRoutes(app *fiber.App, s *session.Store) {
 	equipos.Patch("/:id/estado", middleware.RequirePermission("gestionar_equipos"), middleware.CSRF, inventario.CambiarEstado)
 	kits := api.Group("/kits", middleware.Validate, middleware.RequirePermission("gestionar_equipos"))
 	kits.Post("/", middleware.CSRF, inventario.CreateKit)
+	reservas := api.Group("/reservas", middleware.Validate)
+	reservaHandler := handler.NewReservaHandler()
+	reservas.Post("/", middleware.RequirePermission("crear_reserva"), middleware.CSRF, reservaHandler.Create)
+	reservas.Get("/mias", reservaHandler.Mias)
+	reservas.Get("/", middleware.RequirePermission("gestionar_usuarios"), reservaHandler.List)
+	reservas.Delete("/:id", middleware.CSRF, reservaHandler.Cancel)
 
 	// Estructura preparada para futuros grupos por recurso (Prompt 3+):
 	//
