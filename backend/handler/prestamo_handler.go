@@ -16,15 +16,15 @@ type PrestamoHandler struct{}
 
 func NewPrestamoHandler() *PrestamoHandler { return &PrestamoHandler{} }
 func updateUnit(ctx fiber.Ctx, tx pgx.Tx, id uuid.UUID, state string, loc *uuid.UUID) error {
-	var kit *uuid.UUID
+	var kit uuid.NullUUID
 	if e := tx.QueryRow(ctx.Context(), `SELECT kit_id FROM equipos WHERE id=$1 FOR UPDATE`, id).Scan(&kit); e != nil {
 		return e
 	}
-	if kit != nil {
-		if _, e := tx.Exec(ctx.Context(), `UPDATE kits SET estado=$2::equipment_state,ubicacion_id=COALESCE($3,ubicacion_id) WHERE id=$1`, *kit, state, loc); e != nil {
+	if kit.Valid {
+		if _, e := tx.Exec(ctx.Context(), `UPDATE kits SET estado=$2::equipment_state,ubicacion_id=COALESCE($3,ubicacion_id) WHERE id=$1`, kit.UUID, state, loc); e != nil {
 			return e
 		}
-		_, e := tx.Exec(ctx.Context(), `UPDATE equipos SET estado=$2::equipment_state,ubicacion_id=COALESCE($3,ubicacion_id) WHERE kit_id=$1`, *kit, state, loc)
+		_, e := tx.Exec(ctx.Context(), `UPDATE equipos SET estado=$2::equipment_state,ubicacion_id=COALESCE($3,ubicacion_id) WHERE kit_id=$1`, kit.UUID, state, loc)
 		return e
 	}
 	_, e := tx.Exec(ctx.Context(), `UPDATE equipos SET estado=$2::equipment_state,ubicacion_id=COALESCE($3,ubicacion_id) WHERE id=$1`, id, state, loc)
@@ -56,9 +56,15 @@ func (h *PrestamoHandler) Escanear(c fiber.Ctx) error {
 		if st != "disponible" {
 			return domain.NewBadRequestError("Equipo no disponible", nil)
 		}
-		var rid *uuid.UUID
-		_ = tx.QueryRow(c.Context(), `SELECT id FROM reservas WHERE recurso_id=$1 AND recurso_tipo='equipo' AND profesor_id=$2 AND estado='confirmada' AND rango_horario @> now() LIMIT 1`, eq, u.ID).Scan(&rid)
-		e = tx.QueryRow(c.Context(), `INSERT INTO prestamos(reserva_id,equipo_id,profesor_id,salida)VALUES($1,$2,$3,now()) RETURNING id`, rid, eq, u.ID).Scan(&loan)
+		var reservaID *uuid.UUID
+		var foundReserva uuid.UUID
+		e = tx.QueryRow(c.Context(), `SELECT id FROM reservas WHERE recurso_id=$1 AND recurso_tipo='equipo' AND profesor_id=$2 AND estado='confirmada' AND rango_horario @> now() LIMIT 1`, eq, u.ID).Scan(&foundReserva)
+		if e == nil {
+			reservaID = &foundReserva
+		} else if e != pgx.ErrNoRows {
+			return e
+		}
+		e = tx.QueryRow(c.Context(), `INSERT INTO prestamos(reserva_id,equipo_id,profesor_id,salida)VALUES($1,$2,$3,now()) RETURNING id`, reservaID, eq, u.ID).Scan(&loan)
 		if e != nil {
 			return e
 		}
