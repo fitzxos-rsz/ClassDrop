@@ -92,6 +92,9 @@ func SetupRoutes(app *fiber.App, s *session.Store) {
 	prestamos.Post("/:id/devolver", middleware.CSRF, prestamoHandler.Devolver)
 	prestamos.Post("/:id/confirmar-devolucion", middleware.CSRF, prestamoHandler.Confirmar)
 	prestamos.Post("/:id/cierre-forzado", middleware.RequirePermission("cierre_forzado"), middleware.CSRF, prestamoHandler.CierreForzado)
+	pendientes := handler.NewPendienteHandler()
+	api.Get("/pendientes", middleware.Validate, middleware.RequirePermission("ver_pendientes"), pendientes.List)
+	api.Get("/pendientes/resumen", middleware.Validate, middleware.RequirePermission("ver_pendientes"), pendientes.Summary)
 
 	// Estructura preparada para futuros grupos por recurso (Prompt 3+):
 	//

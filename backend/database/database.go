@@ -4,8 +4,10 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"strconv"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"plataformaweb/backend/config"
 )
@@ -45,6 +47,13 @@ func NewPostgres(ctx context.Context, cfg *config.DBConfig) (*Postgres, error) {
 	poolCfg.MinConns = cfg.MinConns
 	poolCfg.MaxConnLifetime = cfg.MaxConnLifetime
 	poolCfg.MaxConnIdleTime = cfg.MaxConnIdleTime
+	if config.Env != nil {
+		grace := strconv.Itoa(config.Env.App.VencimientoGraciaMin)
+		poolCfg.AfterConnect = func(ctx context.Context, conn *pgx.Conn) error {
+			_, err := conn.Exec(ctx, "SELECT set_config('app.vencimiento_gracia_min', $1, false)", grace)
+			return err
+		}
+	}
 
 	ctxTimeout, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()

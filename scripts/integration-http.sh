@@ -94,6 +94,8 @@ run_app "curl -sS -o /dev/null -w '%{http_code}' -b $second_professor_cookie -H 
 
 run_app "curl -fsS -o /dev/null -w '%{http_code}' -b $professor_cookie -H 'Content-Type: application/json' -H 'X-CSRF-Token: $professor_csrf' --data '{\"ubicacion_id\":\"$location_id\"}' -X PATCH $api/prestamos/$loan_id/ubicacion" | grep -qx 204
 run_app "curl -fsS -o /dev/null -w '%{http_code}' -b $professor_cookie -H 'X-CSRF-Token: $professor_csrf' -X POST $api/prestamos/$loan_id/devolver" | grep -qx 204
+run_app "curl -fsS -b $admin_cookie $api/pendientes?limit=100" | grep -q "$loan_id"
+run_app "curl -fsS -b $admin_cookie $api/pendientes/resumen" | grep -q 'pendiente_confirmacion'
 run_app "curl -fsS -o /dev/null -w '%{http_code}' -b $admin_cookie -H 'X-CSRF-Token: $admin_csrf' -X POST $api/prestamos/$loan_id/confirmar-devolucion" | grep -qx 204
 
 forced_scan="$(post_json "$professor_cookie" "$professor_csrf" "{\"codigo\":\"$forced_code\",\"fin\":\"$end\"}" "$api/prestamos/escanear")"

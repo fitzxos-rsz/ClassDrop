@@ -43,6 +43,7 @@ type AppConfig struct {
 	LoginRateLimitWindow   time.Duration
 	FrontURL               string
 	MaxActiveReservations  int
+	VencimientoGraciaMin   int
 }
 
 type DBConfig struct {
@@ -106,6 +107,7 @@ func LoadConfig() (*Config, error) {
 			LoginRateLimitWindow:   getEnvDuration("LOGIN_RATE_LIMIT_WINDOW", 15*time.Minute),
 			FrontURL:               strings.TrimRight(getEnv("FRONT_URL", "http://localhost:5173"), "/"),
 			MaxActiveReservations:  getEnvInt("MAX_ACTIVE_RESERVATIONS", 3),
+			VencimientoGraciaMin:   getEnvInt("VENCIMIENTO_GRACIA_MIN", 15),
 		},
 		DB: DBConfig{
 			Host:            getEnv("DB_HOST", "localhost"),
@@ -166,6 +168,9 @@ func (c *Config) Validate() error {
 	}
 	if c.App.LoginRateLimitMax < 1 || c.App.LoginRateLimitWindow <= 0 {
 		return fmt.Errorf("configuración de límite de inicio de sesión inválida")
+	}
+	if c.App.VencimientoGraciaMin < 0 {
+		return fmt.Errorf("VENCIMIENTO_GRACIA_MIN no puede ser negativo")
 	}
 
 	return nil
