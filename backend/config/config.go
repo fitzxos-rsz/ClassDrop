@@ -116,8 +116,8 @@ func LoadConfig() (*Config, error) {
 			Password:        getEnv("DB_PASSWORD", "plataforma_secure_pw"),
 			Name:            getEnv("DB_NAME", "plataforma_db"),
 			SSLMode:         getEnv("DB_SSLMODE", "disable"),
-			MaxConns:        int32(getEnvInt("DB_MAX_CONNS", 25)),
-			MinConns:        int32(getEnvInt("DB_MIN_CONNS", 5)),
+			MaxConns:        getPoolSize("DB_MAX_CONNS", 25),
+			MinConns:        getPoolSize("DB_MIN_CONNS", 5),
 			MaxConnLifetime: getEnvDuration("DB_MAX_CONN_LIFETIME", 1*time.Hour),
 			MaxConnIdleTime: getEnvDuration("DB_MAX_CONN_IDLE_TIME", 30*time.Minute),
 		},
@@ -135,6 +135,18 @@ func LoadConfig() (*Config, error) {
 
 	Env = cfg
 	return cfg, nil
+}
+
+// getPoolSize limita el entero antes de convertirlo al tipo que exige pgx.
+func getPoolSize(key string, defaultVal int) int32 {
+	value := getEnvInt(key, defaultVal)
+	if value < 1 {
+		return 1
+	}
+	if value > 1000 {
+		return 1000
+	}
+	return int32(value)
 }
 
 func (c *Config) Validate() error {

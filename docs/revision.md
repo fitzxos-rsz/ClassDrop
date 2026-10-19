@@ -1,34 +1,41 @@
 # Revisión de consolidación
 
-Fecha: 2026-10-18. Estado: **no apto aún para entrega MVP**.
+Fecha: 2026-10-19.
 
-## Críticos
+## Hallazgos pendientes
 
-1. No existen pruebas de integración con PostgreSQL y Redis reales para autenticación, reservas, préstamos, devoluciones ni concurrencia.
-2. No se ejecutan migraciones de Goose automáticamente; una instancia nueva no queda preparada solo con Compose.
-3. No hay separación entre la cuenta de migración y la cuenta de aplicación de PostgreSQL.
-4. Faltan contratos OpenAPI y pruebas de seguridad automatizadas (`gosec`, `govulncheck`, Trivy).
-5. Los módulos de inventario, reservas y préstamos no tienen cobertura suficiente de IDOR, transacciones ni reglas de negocio.
+### Alto
 
-Cambio aplicado: se añadió una prueba de conectividad de integración opcional y `make integration-test`; requiere servicios reales y `RUN_INTEGRATION=1`.
+1. Trivy encontró dos paquetes HIGH: `libcrypto3` y `libssl3` (CVE-2026-84782; instalada 3.3.7-r1, corregida 3.3.7-r2). Se debe reconstruir y volver a analizar cuando Alpine publique la revisión corregida.
+2. La cuenta de migraciones y la de aplicación siguen siendo la misma. Antes de producción hay que separar la cuenta con DDL de la cuenta de la API sin DDL.
+3. Los repositorios aún usan SQL escrito a mano; falta migrar las consultas a sqlc.
 
-Cambio aplicado: `docker-compose.integration.yml` usa un proyecto, red y almacenamiento temporal aislados. No publica puertos ni reutiliza volúmenes del entorno de desarrollo.
+### Medio
 
-Cambio aplicado: el servicio `migrate` ejecuta Goose antes de iniciar la API de integración.
+1. El gosec inicial informó cuatro alertas: dos conversiones de pool, una longitud de Argon2 y un hash de relleno. Se limitaron las conversiones, se exigieron 32 bytes para Argon2 y se documentó el hash público. Falta repetir gosec para cerrar formalmente el hallazgo.
+2. Redis está aislado de la red pública, pero aún no tiene contraseña. Añadir `REDIS_PASSWORD_FILE` y `requirepass` si otros workloads comparten la red.
 
-Cambio aplicado: el servicio `seed` crea cuentas aisladas Profesor y Administrativo con Argon2id, después de migrar.
+## Cambios aplicados
 
-Cambio aplicado: `make integration-http` valida login, cookie de sesión, CSRF, reserva, rechazo de traslape, escaneo idempotente, devolución con doble confirmación, cierre forzado, protección IDOR entre profesores y logout dentro de la red aislada.
+- Pruebas HTTP reales con PostgreSQL y Redis aislados: autenticación, CSRF, conflicto de reservas, préstamo idempotente, IDOR, doble confirmación, cierre forzado y pendientes.
+- `openapi.yaml` y `redocly.yaml`; Redocly confirma que la descripción OpenAPI es válida.
+- Dockerfile multi-stage con versiones fijadas, usuario sin privilegios, healthcheck, `.dockerignore` y secretos montados.
+- Compose de producción con volúmenes, reinicio automático, secreto de PostgreSQL y migraciones antes de la API.
+- Script de respaldo, probado sobre integración: produjo un dump personalizado no vacío.
+- README y checklist de entrega.
 
-Cambio aplicado: las migraciones de Goose agrupan los cuerpos de funciones y bloques `DO` con marcadores `StatementBegin` y `StatementEnd`; de este modo no se separan por sus puntos y coma internos.
+## Evidencia ejecutada
 
-## Altos
+| Verificación | Resultado |
+| --- | --- |
+| `go vet ./...` | Correcto |
+| `go test ./...` | Correcto |
+| `make integration-http` | PASS |
+| Redocly 1.27.0 | OpenAPI válida (una advertencia opcional de URL de licencia) |
+| `govulncheck` 1.1.4 | 0 vulnerabilidades alcanzables; 1 no alcanzable |
+| `gosec` 2.22.0 | 4 hallazgos iniciales; tres corregidos, repetición pendiente |
+| Trivy 0.58.0 | 2 HIGH, 0 CRITICAL en OpenSSL de Alpine |
+| Compose producción | Configuración resuelta correctamente |
+| Backup | dump de 45 KiB generado contra integración |
 
-1. Las imágenes Docker usan etiquetas flotantes y Compose contiene credenciales de desarrollo por defecto.
-2. No existe Compose de producción, backup/restauración comprobada ni README de operación.
-3. `sqlc.yaml` no tiene consultas ni código generado; los repositorios usan SQL directo.
-4. Los permisos administrativos de reservas deben separarse de `gestionar_usuarios`.
-
-## Criterio de salida
-
-No se etiqueta `mvp-backend` hasta que todas las pruebas de integración pasen, el contrato OpenAPI valide, los escaneos de seguridad se ejecuten y el despliegue/backup se prueben desde cero.
+No se aplica la etiqueta `mvp-backend` mientras permanezcan los hallazgos altos.

@@ -1,0 +1,231 @@
+openapi: 3.0.3
+info:
+  title: Plataforma WEB API
+  version: 1.0.0
+  description: API de sesiones, inventario, reservas, préstamos y tablero administrativo.
+  license:
+    name: Uso interno universitario
+servers:
+  - url: /api/v1
+tags:
+  - name: Auth
+    description: Inicio y cierre de sesión.
+  - name: Inventario
+    description: Equipos, kits, ubicaciones e historial.
+  - name: Reservas
+    description: Reservas y disponibilidad.
+  - name: Préstamos
+    description: Escaneo, devolución y cierre de préstamos.
+  - name: Administración
+    description: Usuarios y roles.
+  - name: Pendientes
+    description: Tablero de préstamos vencidos y devoluciones.
+paths:
+  /health:
+    get: {summary: Salud, security: [], responses: {'200': {$ref: '#/components/responses/Health'}}}
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Inicia sesión y entrega token CSRF en el cuerpo
+      security: []
+      requestBody: {$ref: '#/components/requestBodies/Login'}
+      responses: {'200': {$ref: '#/components/responses/Login'}, '401': {$ref: '#/components/responses/Error'}, '429': {$ref: '#/components/responses/Error'}}
+  /auth/logout:
+    post: {$ref: '#/components/x-operations/logout'}
+  /auth/me:
+    get: {$ref: '#/components/x-operations/me'}
+  /auth/cambiar-password:
+    post:
+      tags: [Auth]
+      security: [{sessionCookie: []}, {csrfHeader: []}]
+      requestBody: {$ref: '#/components/requestBodies/Password'}
+      responses: {'204': {description: Actualizada}, '400': {$ref: '#/components/responses/Error'}}
+  /usuarios/:
+    get:
+      tags: [Administración]
+      security: [{sessionCookie: []}]
+      parameters: [{$ref: '#/components/parameters/Page'}, {$ref: '#/components/parameters/Limit'}]
+      responses: {'200': {description: Usuarios}, '403': {$ref: '#/components/responses/Error'}}
+    post:
+      tags: [Administración]
+      security: [{sessionCookie: []}, {csrfHeader: []}]
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [nombre, email], properties: {nombre: {type: string}, email: {type: string, format: email}, roles: {type: array, items: {$ref: '#/components/schemas/UUID'}}}}}}}
+      responses: {'201': {$ref: '#/components/responses/ID'}, '403': {$ref: '#/components/responses/Error'}}
+  /usuarios/{id}:
+    patch:
+      tags: [Administración]
+      security: [{sessionCookie: []}, {csrfHeader: []}]
+      parameters: [{$ref: '#/components/parameters/ID'}]
+      responses: {'204': {description: Actualizado}}
+  /usuarios/{id}/activo:
+    patch:
+      tags: [Administración]
+      security: [{sessionCookie: []}, {csrfHeader: []}]
+      parameters: [{$ref: '#/components/parameters/ID'}]
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [activo], properties: {activo: {type: boolean}}}}}}
+      responses: {'204': {description: Actualizado}}
+  /usuarios/{id}/restablecer-password:
+    post:
+      tags: [Administración]
+      security: [{sessionCookie: []}, {csrfHeader: []}]
+      parameters: [{$ref: '#/components/parameters/ID'}]
+      responses: {'200': {description: Contraseña temporal}} 
+  /usuarios/{id}/roles:
+    put:
+      tags: [Administración]
+      security: [{sessionCookie: []}, {csrfHeader: []}]
+      parameters: [{$ref: '#/components/parameters/ID'}]
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [roles], properties: {roles: {type: array, items: {$ref: '#/components/schemas/UUID'}}}}}}}
+      responses: {'204': {description: Roles actualizados}}
+  /roles/:
+    post:
+      tags: [Administración]
+      security: [{sessionCookie: []}, {csrfHeader: []}]
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [nombre], properties: {nombre: {type: string}, permisos: {type: array, items: {$ref: '#/components/schemas/UUID'}}}}}}}
+      responses: {'201': {$ref: '#/components/responses/ID'}}
+  /roles/{id}:
+    put:
+      tags: [Administración]
+      security: [{sessionCookie: []}, {csrfHeader: []}]
+      parameters: [{$ref: '#/components/parameters/ID'}]
+      responses: {'204': {description: Rol actualizado}}
+  /ubicaciones/:
+    get: {$ref: '#/components/x-operations/locations'}
+    post:
+      tags: [Inventario]
+      security: [{sessionCookie: []}, {csrfHeader: []}]
+      requestBody: {$ref: '#/components/requestBodies/Location'}
+      responses: {'201': {$ref: '#/components/responses/ID'}, '403': {$ref: '#/components/responses/Error'}}
+  /equipos/:
+    get: {$ref: '#/components/x-operations/catalog'}
+    post:
+      tags: [Inventario]
+      security: [{sessionCookie: []}, {csrfHeader: []}]
+      requestBody: {$ref: '#/components/requestBodies/Equipment'}
+      responses: {'201': {$ref: '#/components/responses/ID'}}
+  /equipos/por-codigo/{codigo}:
+    get:
+      tags: [Inventario]
+      security: [{sessionCookie: []}]
+      parameters: [{$ref: '#/components/parameters/Code'}]
+      responses: {'200': {$ref: '#/components/responses/Equipment'}, '404': {$ref: '#/components/responses/Error'}}
+  /equipos/{id}/qr.png:
+    get:
+      tags: [Inventario]
+      security: [{sessionCookie: []}]
+      parameters: [{$ref: '#/components/parameters/ID'}]
+      responses: {'200': {description: PNG, content: {image/png: {schema: {type: string, format: binary}}}}}
+  /equipos/{id}/disponibilidad:
+    get:
+      tags: [Reservas]
+      security: [{sessionCookie: []}]
+      parameters: [{$ref: '#/components/parameters/ID'}, {name: desde, in: query, required: true, schema: {type: string, format: date-time}}, {name: hasta, in: query, required: true, schema: {type: string, format: date-time}}]
+      responses: {'200': {description: Huecos disponibles}}
+  /equipos/{id}/historial:
+    get:
+      tags: [Inventario]
+      security: [{sessionCookie: []}]
+      parameters: [{$ref: '#/components/parameters/ID'}]
+      responses: {'200': {description: Historial}, '403': {$ref: '#/components/responses/Error'}}
+  /equipos/{id}:
+    patch:
+      tags: [Inventario]
+      security: [{sessionCookie: []}, {csrfHeader: []}]
+      parameters: [{$ref: '#/components/parameters/ID'}]
+      requestBody: {$ref: '#/components/requestBodies/Equipment'}
+      responses: {'204': {description: Actualizado}}
+  /equipos/{id}/estado:
+    patch:
+      tags: [Inventario]
+      security: [{sessionCookie: []}, {csrfHeader: []}]
+      parameters: [{$ref: '#/components/parameters/ID'}]
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [estado], properties: {estado: {type: string}, nota: {type: string}}}}}}
+      responses: {'204': {description: Actualizado}}
+  /kits/:
+    post:
+      tags: [Inventario]
+      security: [{sessionCookie: []}, {csrfHeader: []}]
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [nombre, componentes, ubicacion_id], properties: {nombre: {type: string}, componentes: {type: array, items: {$ref: '#/components/schemas/UUID'}}, ubicacion_id: {$ref: '#/components/schemas/UUID'}}}}}}
+      responses: {'201': {$ref: '#/components/responses/ID'}}
+  /reservas/:
+    get: {$ref: '#/components/x-operations/reservations'}
+    post:
+      tags: [Reservas]
+      security: [{sessionCookie: []}, {csrfHeader: []}]
+      requestBody: {$ref: '#/components/requestBodies/Reservation'}
+      responses: {'201': {$ref: '#/components/responses/ID'}, '409': {$ref: '#/components/responses/Error'}}
+  /reservas/mias:
+    get: {$ref: '#/components/x-operations/myReservations'}
+  /reservas/{id}:
+    delete:
+      tags: [Reservas]
+      security: [{sessionCookie: []}, {csrfHeader: []}]
+      parameters: [{$ref: '#/components/parameters/ID'}]
+      responses: {'204': {description: Cancelada}, '403': {$ref: '#/components/responses/Error'}}
+  /prestamos/escanear:
+    post:
+      tags: [Préstamos]
+      security: [{sessionCookie: []}, {csrfHeader: []}]
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [codigo, fin], properties: {codigo: {type: string}, fin: {type: string, format: date-time}}}}}}
+      responses: {'201': {$ref: '#/components/responses/ID'}}
+  /prestamos/{id}/ubicacion:
+    patch:
+      tags: [Préstamos]
+      security: [{sessionCookie: []}, {csrfHeader: []}]
+      parameters: [{$ref: '#/components/parameters/ID'}]
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [ubicacion_id], properties: {ubicacion_id: {$ref: '#/components/schemas/UUID'}}}}}}
+      responses: {'204': {description: Actualizada}, '403': {$ref: '#/components/responses/Error'}}
+  /prestamos/{id}/devolver:
+    post: {$ref: '#/components/x-operations/returnLoan'}
+  /prestamos/{id}/confirmar-devolucion:
+    post: {$ref: '#/components/x-operations/returnLoan'}
+  /prestamos/{id}/cierre-forzado:
+    post:
+      tags: [Préstamos]
+      security: [{sessionCookie: []}, {csrfHeader: []}]
+      parameters: [{$ref: '#/components/parameters/ID'}]
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [motivo], properties: {motivo: {type: string, minLength: 3, maxLength: 500}}}}}}
+      responses: {'204': {description: Cerrado}, '403': {$ref: '#/components/responses/Error'}}
+  /pendientes:
+    get:
+      tags: [Pendientes]
+      security: [{sessionCookie: []}]
+      parameters: [{$ref: '#/components/parameters/Page'}, {$ref: '#/components/parameters/Limit'}]
+      responses: {'200': {description: Pendientes}, '403': {$ref: '#/components/responses/Error'}}
+  /pendientes/resumen:
+    get:
+      tags: [Pendientes]
+      security: [{sessionCookie: []}]
+      responses: {'200': {description: Conteos del tablero}, '403': {$ref: '#/components/responses/Error'}}
+components:
+  securitySchemes:
+    sessionCookie: {type: apiKey, in: cookie, name: session_id}
+    csrfHeader: {type: apiKey, in: header, name: X-CSRF-Token}
+  parameters:
+    ID: {name: id, in: path, required: true, schema: {$ref: '#/components/schemas/UUID'}}
+    Code: {name: codigo, in: path, required: true, schema: {type: string}}
+    Page: {name: page, in: query, schema: {type: integer, minimum: 1, default: 1}}
+    Limit: {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+  schemas:
+    UUID: {type: string, format: uuid}
+    Error: {type: object, required: [code, message], properties: {code: {type: string}, message: {type: string}, details: {type: object}}}
+  responses:
+    Error: {description: Error JSON, content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+    ID: {description: Recurso creado, content: {application/json: {schema: {type: object, properties: {id: {$ref: '#/components/schemas/UUID'}}}}}}
+    Health: {description: Salud, content: {application/json: {schema: {type: object}}}}
+    Login: {description: Sesión iniciada, headers: {Set-Cookie: {schema: {type: string}}}, content: {application/json: {schema: {type: object, properties: {csrf_token: {type: string}, usuario: {type: object}}}}}}
+    Equipment: {description: Equipo, content: {application/json: {schema: {type: object}}}}
+  requestBodies:
+    Login: {required: true, content: {application/json: {schema: {type: object, required: [email, password], properties: {email: {type: string, format: email}, password: {type: string, format: password}}}}}}
+    Password: {required: true, content: {application/json: {schema: {type: object, required: [password], properties: {password: {type: string, format: password}}}}}}
+    Location: {required: true, content: {application/json: {schema: {type: object, required: [nombre, tipo], properties: {nombre: {type: string}, tipo: {type: string}}}}}}
+    Equipment: {required: true, content: {application/json: {schema: {type: object, required: [codigo, nombre, tipo, ubicacion_id], properties: {codigo: {type: string}, nombre: {type: string}, tipo: {type: string}, ubicacion_id: {$ref: '#/components/schemas/UUID'}, fijo_de_aula: {type: boolean}}}}}}
+    Reservation: {required: true, content: {application/json: {schema: {type: object, required: [recurso_id, recurso_tipo, inicio, fin, tipo, grupo], properties: {recurso_id: {$ref: '#/components/schemas/UUID'}, recurso_tipo: {type: string, enum: [equipo, kit]}, inicio: {type: string, format: date-time}, fin: {type: string, format: date-time}, tipo: {type: string, enum: [clase, extra_clase]}, grupo: {type: string}, receptor_nombre: {type: string}}}}}}
+  x-operations:
+    logout: {tags: [Auth], security: [{sessionCookie: []}, {csrfHeader: []}], responses: {'204': {description: Sesión cerrada}}}
+    me: {tags: [Auth], security: [{sessionCookie: []}], responses: {'200': {description: Usuario y permisos}}}
+    locations: {tags: [Inventario], security: [{sessionCookie: []}], responses: {'200': {description: Ubicaciones}}}
+    catalog: {tags: [Inventario], security: [{sessionCookie: []}], parameters: [{$ref: '#/components/parameters/Page'}, {$ref: '#/components/parameters/Limit'}], responses: {'200': {description: Catálogo}}}
+    reservations: {tags: [Reservas], security: [{sessionCookie: []}], responses: {'200': {description: Reservas administrativas}}}
+    myReservations: {tags: [Reservas], security: [{sessionCookie: []}], responses: {'200': {description: Reservas propias}}}
+    returnLoan: {tags: [Préstamos], security: [{sessionCookie: []}, {csrfHeader: []}], parameters: [{$ref: '#/components/parameters/ID'}], responses: {'204': {description: Confirmación registrada}, '403': {$ref: '#/components/responses/Error'}}}

@@ -1,4 +1,4 @@
-.PHONY: build run test integration-test integration-http integration-up integration-down vet docker-up docker-down docker-logs health clean
+.PHONY: build run test integration-test integration-http integration-up integration-down vet openapi-lint prod-config backup docker-up docker-down docker-logs health clean
 
 APP_NAME=plataforma-web
 BIN_DIR=bin
@@ -31,6 +31,15 @@ integration-http:
 vet:
 	@echo "Ejecutando go vet..."
 	@go vet ./...
+
+openapi-lint:
+	@docker run --rm -v "$(CURDIR)/openapi.yaml:/spec/openapi.yaml:ro" -v "$(CURDIR)/redocly.yaml:/spec/redocly.yaml:ro" redocly/cli:1.27.0 lint /spec/openapi.yaml --config /spec/redocly.yaml
+
+prod-config:
+	@docker compose -f docker-compose.prod.yml config >/dev/null
+
+backup:
+	@sh scripts/backup-postgres.sh
 
 docker-up:
 	@echo "Levantando servicios en Docker Compose..."

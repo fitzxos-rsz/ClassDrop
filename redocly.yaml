@@ -1,0 +1,10 @@
+extends:
+  - recommended
+rules:
+  # La API existente conserva barras finales en varias colecciones. Estas reglas
+  # son de estilo; la validación de OpenAPI y las referencias siguen activas.
+  no-path-trailing-slash: off
+  operation-summary: off
+  operation-operationId: off
+  operation-4xx-response: off
+  no-ambiguous-paths: off

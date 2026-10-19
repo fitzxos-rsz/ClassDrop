@@ -16,6 +16,8 @@ import (
 const argonMemory uint32 = 64 * 1024
 const argonIterations uint32 = 3
 const argonParallelism uint8 = 2
+
+// #nosec G101 -- hash público de relleno para mantener tiempo de respuesta uniforme.
 const dummyPasswordHash = "$argon2id$v=19$m=65536,t=3,p=2$AAAAAAAAAAAAAAAAAAAAAA$VxFQxe7F6QHjh7rCYqaACfY7BY5c2UxGrrKa01R7M8E"
 
 type AuthRepository interface {
@@ -88,9 +90,9 @@ func verifyPassword(encoded, password string) bool {
 		return false
 	}
 	expected, err := base64.RawStdEncoding.DecodeString(parts[5])
-	if err != nil {
+	if err != nil || len(expected) != 32 {
 		return false
 	}
-	actual := argon2.IDKey([]byte(password), salt, iterations, memory, parallelism, uint32(len(expected)))
+	actual := argon2.IDKey([]byte(password), salt, iterations, memory, parallelism, 32)
 	return subtle.ConstantTimeCompare(actual, expected) == 1
 }
