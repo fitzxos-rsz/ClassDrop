@@ -1,0 +1,54 @@
+{
+  "fuente": "Inventario estático del repositorio; Archify no estaba disponible en esta sesión.",
+  "diagramas": [
+    {
+      "id": "architecture",
+      "tipo": "Architecture",
+      "titulo": "Arquitectura del backend",
+      "nodos": [
+        {"id":"cliente","label":"Cliente HTTP"},
+        {"id":"fiber","label":"Fiber /api/v1"},
+        {"id":"global","label":"Seguridad, CORS, log, límite"},
+        {"id":"authz","label":"Sesión, CSRF, permisos"},
+        {"id":"handlers","label":"Handlers"},
+        {"id":"services","label":"Servicios / dominio"},
+        {"id":"repos","label":"Repositorios pgx"},
+        {"id":"postgres","label":"PostgreSQL + Goose"},
+        {"id":"redis","label":"Redis sesiones"}
+      ],
+      "aristas": [["cliente","fiber"],["fiber","global"],["global","authz"],["authz","handlers"],["handlers","services"],["handlers","repos"],["services","repos"],["repos","postgres"],["authz","redis"]]
+    },
+    {
+      "id": "sequence",
+      "tipo": "Sequence",
+      "titulo": "Flujo de reserva autenticada",
+      "nodos": [
+        {"id":"profesor","label":"Profesor"},
+        {"id":"api","label":"Fiber"},
+        {"id":"validate","label":"Validate + CSRF"},
+        {"id":"reservation","label":"ReservaHandler"},
+        {"id":"tx","label":"WithTx"},
+        {"id":"db","label":"PostgreSQL"},
+        {"id":"history","label":"Movimientos"}
+      ],
+      "aristas": [["profesor","api","POST /reservas"],["api","validate","cookie + X-CSRF-Token"],["validate","reservation","usuario local"],["reservation","tx","validación"],["tx","db","bloqueo / INSERT"],["tx","history","registro"],["db","api","201 o 409"],["api","profesor","JSON"]]
+    },
+    {
+      "id": "erd",
+      "tipo": "ERD",
+      "titulo": "Esquema PostgreSQL",
+      "nodos": [
+        {"id":"usuarios","label":"usuarios"},
+        {"id":"roles","label":"roles"},
+        {"id":"permisos","label":"permisos"},
+        {"id":"equipos","label":"equipos"},
+        {"id":"kits","label":"kits"},
+        {"id":"ubicaciones","label":"ubicaciones"},
+        {"id":"reservas","label":"reservas"},
+        {"id":"prestamos","label":"prestamos"},
+        {"id":"movimientos","label":"movimientos"}
+      ],
+      "aristas": [["usuarios","roles","N:M usuario_rol"],["roles","permisos","N:M rol_permiso"],["kits","equipos","1:N kit_id"],["ubicaciones","equipos","1:N"],["usuarios","reservas","1:N profesor_id"],["usuarios","prestamos","1:N profesor_id"],["equipos","prestamos","1:N"],["reservas","prestamos","0..1:N"],["equipos","movimientos","1:N"]]
+    }
+  ]
+}
