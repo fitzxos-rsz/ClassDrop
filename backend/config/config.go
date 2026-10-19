@@ -41,6 +41,7 @@ type AppConfig struct {
 	Timezone               string
 	LoginRateLimitMax      int
 	LoginRateLimitWindow   time.Duration
+	FrontURL               string
 }
 
 type DBConfig struct {
@@ -102,6 +103,7 @@ func LoadConfig() (*Config, error) {
 			Timezone:               getEnv("TIMEZONE", "UTC"),
 			LoginRateLimitMax:      getEnvInt("LOGIN_RATE_LIMIT_MAX", 5),
 			LoginRateLimitWindow:   getEnvDuration("LOGIN_RATE_LIMIT_WINDOW", 15*time.Minute),
+			FrontURL:               strings.TrimRight(getEnv("FRONT_URL", "http://localhost:5173"), "/"),
 		},
 		DB: DBConfig{
 			Host:            getEnv("DB_HOST", "localhost"),
