@@ -1,6 +1,8 @@
 package handler
 
 import (
+	"log/slog"
+
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -74,6 +76,7 @@ func (h *PrestamoHandler) Escanear(c fiber.Ctx) error {
 		return service.RegistrarMovimiento(c.Context(), tx, service.MovimientoInput{EquipoID: eq, UsuarioID: u.ID, Accion: domain.MovimientoPrestamoIniciado, EstadoAnterior: "disponible", EstadoNuevo: "en_uso"})
 	})
 	if e != nil {
+		slog.Error("loan_scan_failed", slog.String("error", e.Error()))
 		return domain.NewBadRequestError("No se pudo iniciar el préstamo", nil)
 	}
 	return c.Status(201).JSON(fiber.Map{"id": loan})
