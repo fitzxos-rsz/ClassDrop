@@ -18,6 +18,8 @@ Cambio aplicado: el servicio `migrate` ejecuta Goose antes de iniciar la API de 
 
 Cambio aplicado: el servicio `seed` crea cuentas aisladas Profesor y Administrativo con Argon2id, después de migrar.
 
+Cambio aplicado: `make integration-http` valida login, cookie de sesión, CSRF, `/auth/me` y logout dentro de la red aislada.
+
 ## Altos
 
 1. Las imágenes Docker usan etiquetas flotantes y Compose contiene credenciales de desarrollo por defecto.

@@ -1,4 +1,4 @@
-.PHONY: build run test integration-test integration-up integration-down vet docker-up docker-down docker-logs health clean
+.PHONY: build run test integration-test integration-http integration-up integration-down vet docker-up docker-down docker-logs health clean
 
 APP_NAME=plataforma-web
 BIN_DIR=bin
@@ -24,6 +24,9 @@ integration-up:
 
 integration-down:
 	@docker compose -f docker-compose.integration.yml down -v
+
+integration-http:
+	@sh scripts/integration-http.sh
 
 vet:
 	@echo "Ejecutando go vet..."
