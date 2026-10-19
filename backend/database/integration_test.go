@@ -5,7 +5,11 @@ package database
 import (
 	"context"
 	"os"
+	"sync"
 	"testing"
+	"time"
+
+	"github.com/google/uuid"
 
 	"plataformaweb/backend/config"
 )
@@ -35,5 +39,66 @@ func TestPostgresAndRedisIntegration(t *testing.T) {
 	defer r.Close()
 	if err := r.Ping(context.Background()); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestConcurrentReservationsOnlyOneWins(t *testing.T) {
+	if os.Getenv("RUN_INTEGRATION") != "1" {
+		t.Skip("set RUN_INTEGRATION=1")
+	}
+	cfg, err := config.LoadConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	pg, err := NewPostgres(context.Background(), &cfg.DB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pg.Close()
+	ctx := context.Background()
+	suffix := uuid.NewString()
+	var location, equipment uuid.UUID
+	professors := []uuid.UUID{uuid.New(), uuid.New()}
+	if err = pg.Pool.QueryRow(ctx, `INSERT INTO ubicaciones(nombre,tipo)VALUES($1,'aula') RETURNING id`, `integration-`+suffix).Scan(&location); err != nil {
+		t.Fatal(err)
+	}
+	if err = pg.Pool.QueryRow(ctx, `INSERT INTO equipos(codigo,codigo_qr,nombre,tipo,ubicacion_id)VALUES($1,$1,'Equipo integración','proyector',$2) RETURNING id`, `INT-`+suffix, location).Scan(&equipment); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range professors {
+		if _, err = pg.Pool.Exec(ctx, `INSERT INTO usuarios(id,nombre,email,password_hash)VALUES($1,'Integration',$2,'x')`, id, id.String()+`@test.local`); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Cleanup(func() {
+		_, _ = pg.Pool.Exec(ctx, `DELETE FROM reservas WHERE recurso_id=$1`, equipment)
+		_, _ = pg.Pool.Exec(ctx, `DELETE FROM equipos WHERE id=$1`, equipment)
+		_, _ = pg.Pool.Exec(ctx, `DELETE FROM ubicaciones WHERE id=$1`, location)
+		for _, id := range professors {
+			_, _ = pg.Pool.Exec(ctx, `DELETE FROM usuarios WHERE id=$1`, id)
+		}
+	})
+	start := time.Now().Add(2 * time.Hour).UTC().Truncate(time.Second)
+	end := start.Add(time.Hour)
+	var wg sync.WaitGroup
+	results := make(chan error, 2)
+	for _, p := range professors {
+		wg.Add(1)
+		go func(pid uuid.UUID) {
+			defer wg.Done()
+			_, e := pg.Pool.Exec(ctx, `INSERT INTO reservas(recurso_id,recurso_tipo,profesor_id,fecha,rango_horario,tipo_clase,grupo,estado)VALUES($1,'equipo',$2,$3,tsrange($4,$5,'[)'),'clase','INT','confirmada')`, equipment, pid, start.Format("2006-01-02"), start.Format("2006-01-02 15:04:05"), end.Format("2006-01-02 15:04:05"))
+			results <- e
+		}(p)
+	}
+	wg.Wait()
+	close(results)
+	wins := 0
+	for e := range results {
+		if e == nil {
+			wins++
+		}
+	}
+	if wins != 1 {
+		t.Fatalf("expected exactly one reservation, got %d", wins)
 	}
 }
