@@ -1,4 +1,4 @@
-.PHONY: build run test vet docker-up docker-down docker-logs health clean
+.PHONY: build run test integration-test vet docker-up docker-down docker-logs health clean
 
 APP_NAME=plataforma-web
 BIN_DIR=bin
@@ -14,6 +14,10 @@ run: build
 test:
 	@echo "Ejecutando pruebas unitarias..."
 	@go test -v -race ./...
+
+integration-test:
+	@echo "Ejecutando integración contra PostgreSQL y Redis reales..."
+	@RUN_INTEGRATION=1 go test -tags=integration -v ./backend/database
 
 vet:
 	@echo "Ejecutando go vet..."
