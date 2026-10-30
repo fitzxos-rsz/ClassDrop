@@ -1,0 +1,26 @@
+import { createRouter, createWebHistory } from 'vue-router'
+import LoginView from './views/LoginView.vue'
+import DashboardView from './views/DashboardView.vue'
+import CatalogView from './views/CatalogView.vue'
+import ReservationsView from './views/ReservationsView.vue'
+import PendingView from './views/PendingView.vue'
+import { api } from './services/api'
+
+const router = createRouter({ history: createWebHistory(), routes: [
+  { path: '/login', name: 'login', component: LoginView, meta: { public: true } },
+  { path: '/', name: 'home', component: DashboardView },
+  { path: '/catalogo', name: 'catalog', component: CatalogView },
+  { path: '/reservas', name: 'reservations', component: ReservationsView },
+  { path: '/pendientes', name: 'pending', component: PendingView, meta: { permission: 'ver_pendientes' } },
+  { path: '/:pathMatch(.*)*', redirect: '/' },
+] })
+
+router.beforeEach(async (to) => {
+  if (to.meta.public) return true
+  try {
+    const { usuario } = await api.me()
+    if (to.meta.permission && !usuario.permisos?.includes(to.meta.permission)) return '/'
+    return true
+  } catch { return '/login' }
+})
+export default router

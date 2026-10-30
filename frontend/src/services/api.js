@@ -1,0 +1,38 @@
+const API = '/api/v1'
+let csrfToken = sessionStorage.getItem('csrf_token') || ''
+
+export class ApiError extends Error {
+  constructor(message, status, code) { super(message); this.status = status; this.code = code }
+}
+
+export function setCsrfToken(token) {
+  csrfToken = token || ''
+  if (csrfToken) sessionStorage.setItem('csrf_token', csrfToken)
+  else sessionStorage.removeItem('csrf_token')
+}
+
+export async function request(path, options = {}) {
+  const headers = { Accept: 'application/json', ...options.headers }
+  if (options.body) headers['Content-Type'] = 'application/json'
+  if (csrfToken && !['GET', 'HEAD'].includes((options.method || 'GET').toUpperCase())) headers['X-CSRF-Token'] = csrfToken
+  let response
+  try { response = await fetch(`${API}${path}`, { credentials: 'include', ...options, headers }) }
+  catch { throw new ApiError('No fue posible conectar con el servidor.', 0, 'NETWORK_ERROR') }
+  if (response.status === 204) return null
+  const body = await response.json().catch(() => ({}))
+  if (!response.ok) throw new ApiError(body.message || 'Ocurrió un error al procesar la solicitud.', response.status, body.code)
+  return body
+}
+
+export const api = {
+  login: (email, password) => request('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
+  logout: () => request('/auth/logout', { method: 'POST' }),
+  me: () => request('/auth/me'),
+  catalog: (params = {}) => request(`/equipos/?${new URLSearchParams(params)}`),
+  myReservations: () => request('/reservas/mias'),
+  reservations: () => request('/reservas/'),
+  createReservation: (payload) => request('/reservas/', { method: 'POST', body: JSON.stringify(payload) }),
+  cancelReservation: (id) => request(`/reservas/${id}`, { method: 'DELETE' }),
+  pendingSummary: () => request('/pendientes/resumen'),
+  pending: () => request('/pendientes'),
+}

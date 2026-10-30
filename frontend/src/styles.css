@@ -1,0 +1,13 @@
+:root { font-family: Inter, Roboto, Arial, sans-serif; color: #16202c; }
+body { margin: 0; background: #f5f7fa; }
+.page-container { max-width: 1180px; padding: 32px 28px 96px; }
+.login-main { background: radial-gradient(circle at 10% 15%, #1d5e9d 0, transparent 34%), linear-gradient(135deg, #071e3a, #0b3a6e 58%, #0f766e); }
+.login-wrap { min-height: 100vh; }
+.login-card { overflow: hidden; }
+.login-heading { color: white; background: linear-gradient(135deg, #0b3a6e, #0f766e); }
+.brand-block { background: #f0f6fc; }
+.stat-card { min-height: 142px; }
+.hero-card { color: white; background: linear-gradient(115deg, #0b3a6e, #075b71); }
+.equipment-card { transition: transform .18s ease, box-shadow .18s ease; }
+.equipment-card:hover { transform: translateY(-3px); box-shadow: 0 9px 20px rgba(11, 58, 110, .12); }
+@media (max-width: 599px) { .page-container { padding: 24px 16px 90px; } .text-h4 { font-size: 1.7rem !important; } }
