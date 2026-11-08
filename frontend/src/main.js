@@ -12,7 +12,7 @@ const vuetify = createVuetify({
   components,
   directives,
   theme: { defaultTheme: 'universityTheme', themes: { universityTheme: { dark: false, colors: {
-    primary: '#0B3A6E', secondary: '#047857', accent: '#F59E0B', surface: '#FFFFFF', background: '#F5F7FA', error: '#B42318',
+    primary: '#D9824B', secondary: '#91A883', accent: '#9FC4D8', surface: '#FFFDFC', background: '#FFF7EF', error: '#C97963', warning: '#D9A14A', info: '#88B5C9', success: '#7E9D75',
   } } } },
 })
 
