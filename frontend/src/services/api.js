@@ -43,5 +43,8 @@ export const api = {
   equipmentHistory: (id) => request(`/equipos/${id}/historial`),
   confirmReturn: (id) => request(`/prestamos/${id}/confirmar-devolucion`, { method: 'POST' }),
   forceClose: (id, motivo) => request(`/prestamos/${id}/cierre-forzado`, { method: 'POST', body: JSON.stringify({ motivo }) }),
+  scanLoan: (codigo, fin) => request('/prestamos/escanear', { method: 'POST', body: JSON.stringify({ codigo, fin }) }),
+  updateLoanLocation: (id, ubicacion_id) => request(`/prestamos/${id}/ubicacion`, { method: 'PATCH', body: JSON.stringify({ ubicacion_id }) }),
+  returnLoan: (id) => request(`/prestamos/${id}/devolver`, { method: 'POST' }),
   qrUrl: (id) => `${API}/equipos/${id}/qr.png`,
 }

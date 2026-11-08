@@ -12,5 +12,9 @@ body { margin: 0; background: #f5f7fa; }
 .equipment-card { transition: transform .18s ease, box-shadow .18s ease; }
 .equipment-card:hover { transform: translateY(-3px); box-shadow: 0 9px 20px rgba(11, 58, 110, .12); }
 .qr-image { width: min(100%, 256px); image-rendering: pixelated; }
+.camera-frame { position: relative; min-height: 250px; overflow: hidden; border-radius: 12px; background: #e9f0f7; }
+.camera-frame video { width: 100%; min-height: 250px; object-fit: cover; background: #101820; }
+.camera-frame .invisible { display: none; }
+.camera-placeholder { display: grid; min-height: 250px; place-content: center; justify-items: center; color: #52606d; text-align: center; padding: 24px; }
 @media print { body * { visibility: hidden; } .print-label, .print-label * { visibility: visible; } .print-label { position: absolute; inset: 0; box-shadow: none !important; } .no-print { display: none !important; } }
 @media (max-width: 599px) { .page-container { padding: 24px 16px 90px; } .text-h4 { font-size: 1.7rem !important; } }

@@ -14,8 +14,9 @@ const nav = computed(() => isStaff.value ? [
   { title: 'Reservas', icon: 'mdi-calendar-clock-outline', to: '/reservas' },
 ] : [
   { title: 'Inicio', icon: 'mdi-view-dashboard-outline', to: '/' },
-  { title: 'Solicitar', icon: 'mdi-projector-screen-outline', to: '/catalogo' },
-  { title: 'Mis apartados', icon: 'mdi-calendar-clock-outline', to: '/reservas' },
+  { title: 'Escanear', icon: 'mdi-qrcode-scan', to: '/solicitar' },
+  { title: 'Disponibilidad', icon: 'mdi-projector-screen-outline', to: '/catalogo' },
+  { title: 'Mi actividad', icon: 'mdi-calendar-clock-outline', to: '/actividad' },
 ])
 async function loadUser() { try { user.value = (await api.me()).usuario } catch { user.value = null } }
 async function logout() { try { await api.logout() } finally { setCsrfToken(''); user.value = null; router.push('/login') } }

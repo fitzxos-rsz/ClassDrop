@@ -5,12 +5,16 @@ import CatalogView from './views/CatalogView.vue'
 import ReservationsView from './views/ReservationsView.vue'
 import PendingView from './views/PendingView.vue'
 import InventoryView from './views/InventoryView.vue'
+import ScanLoanView from './views/ScanLoanView.vue'
+import ActivityView from './views/ActivityView.vue'
 import { api } from './services/api'
 
 const router = createRouter({ history: createWebHistory(), routes: [
   { path: '/login', name: 'login', component: LoginView, meta: { public: true } },
   { path: '/', name: 'home', component: DashboardView },
   { path: '/catalogo', name: 'catalog', component: CatalogView },
+  { path: '/solicitar', name: 'request', component: ScanLoanView },
+  { path: '/actividad', name: 'activity', component: ActivityView },
   { path: '/reservas', name: 'reservations', component: ReservationsView },
   { path: '/pendientes', name: 'pending', component: PendingView, meta: { permission: 'ver_pendientes' } },
   { path: '/inventario', name: 'inventory', component: InventoryView, meta: { permission: 'gestionar_equipos' } },
