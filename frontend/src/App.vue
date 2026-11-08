@@ -6,11 +6,16 @@ import { api, setCsrfToken } from './services/api'
 const route = useRoute(); const router = useRouter(); const drawer = ref(false)
 const user = ref(null)
 const isPublic = computed(() => route.meta.public)
-const nav = computed(() => [
+const isStaff = computed(() => user.value?.permisos?.includes('gestionar_equipos'))
+const nav = computed(() => isStaff.value ? [
+  { title: 'Control', icon: 'mdi-view-dashboard-outline', to: '/' },
+  { title: 'Inventario', icon: 'mdi-package-variant-closed-plus', to: '/inventario' },
+  { title: 'Pendientes', icon: 'mdi-clipboard-alert-outline', to: '/pendientes' },
+  { title: 'Reservas', icon: 'mdi-calendar-clock-outline', to: '/reservas' },
+] : [
   { title: 'Inicio', icon: 'mdi-view-dashboard-outline', to: '/' },
-  { title: 'Disponibilidad', icon: 'mdi-projector-screen-outline', to: '/catalogo' },
-  { title: 'Mis reservas', icon: 'mdi-calendar-clock-outline', to: '/reservas' },
-  ...(user.value?.permisos?.includes('ver_pendientes') ? [{ title: 'Pendientes', icon: 'mdi-clipboard-alert-outline', to: '/pendientes' }] : []),
+  { title: 'Solicitar', icon: 'mdi-projector-screen-outline', to: '/catalogo' },
+  { title: 'Mis apartados', icon: 'mdi-calendar-clock-outline', to: '/reservas' },
 ])
 async function loadUser() { try { user.value = (await api.me()).usuario } catch { user.value = null } }
 async function logout() { try { await api.logout() } finally { setCsrfToken(''); user.value = null; router.push('/login') } }
@@ -29,8 +34,8 @@ async function logout() { try { await api.logout() } finally { setCsrfToken('');
       <v-navigation-drawer v-model="drawer" :permanent="$vuetify.display.mdAndUp" width="250">
         <div class="pa-5 brand-block">
           <div class="text-overline text-medium-emphasis">PLATAFORMA UNIVERSITARIA</div>
-          <div class="text-h6 font-weight-bold">Gestión simple</div>
-          <div class="text-caption">Equipos disponibles para tu clase</div>
+          <div class="text-h6 font-weight-bold">{{ isStaff ? 'Control de materiales' : 'Gestión simple' }}</div>
+          <div class="text-caption">{{ isStaff ? 'Recepción y resguardo' : 'Equipos para tu clase' }}</div>
         </div>
         <v-list nav density="comfortable" color="primary">
           <v-list-item v-for="item in nav" :key="item.to" :to="item.to" :prepend-icon="item.icon" :title="item.title" rounded="lg" />

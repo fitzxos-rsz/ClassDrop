@@ -35,4 +35,13 @@ export const api = {
   cancelReservation: (id) => request(`/reservas/${id}`, { method: 'DELETE' }),
   pendingSummary: () => request('/pendientes/resumen'),
   pending: () => request('/pendientes'),
+  locations: () => request('/ubicaciones/'),
+  createEquipment: (payload) => request('/equipos/', { method: 'POST', body: JSON.stringify(payload) }),
+  updateEquipment: (id, payload) => request(`/equipos/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+  changeEquipmentState: (id, payload) => request(`/equipos/${id}/estado`, { method: 'PATCH', body: JSON.stringify(payload) }),
+  equipmentByCode: (code) => request(`/equipos/por-codigo/${encodeURIComponent(code)}`),
+  equipmentHistory: (id) => request(`/equipos/${id}/historial`),
+  confirmReturn: (id) => request(`/prestamos/${id}/confirmar-devolucion`, { method: 'POST' }),
+  forceClose: (id, motivo) => request(`/prestamos/${id}/cierre-forzado`, { method: 'POST', body: JSON.stringify({ motivo }) }),
+  qrUrl: (id) => `${API}/equipos/${id}/qr.png`,
 }

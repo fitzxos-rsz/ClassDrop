@@ -4,6 +4,7 @@ import DashboardView from './views/DashboardView.vue'
 import CatalogView from './views/CatalogView.vue'
 import ReservationsView from './views/ReservationsView.vue'
 import PendingView from './views/PendingView.vue'
+import InventoryView from './views/InventoryView.vue'
 import { api } from './services/api'
 
 const router = createRouter({ history: createWebHistory(), routes: [
@@ -12,6 +13,7 @@ const router = createRouter({ history: createWebHistory(), routes: [
   { path: '/catalogo', name: 'catalog', component: CatalogView },
   { path: '/reservas', name: 'reservations', component: ReservationsView },
   { path: '/pendientes', name: 'pending', component: PendingView, meta: { permission: 'ver_pendientes' } },
+  { path: '/inventario', name: 'inventory', component: InventoryView, meta: { permission: 'gestionar_equipos' } },
   { path: '/:pathMatch(.*)*', redirect: '/' },
 ] })
 

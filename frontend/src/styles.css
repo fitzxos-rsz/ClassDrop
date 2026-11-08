@@ -8,6 +8,9 @@ body { margin: 0; background: #f5f7fa; }
 .brand-block { background: #f0f6fc; }
 .stat-card { min-height: 142px; }
 .hero-card { color: white; background: linear-gradient(115deg, #0b3a6e, #075b71); }
+.staff-action-card { color: white; background: linear-gradient(115deg, #0b3a6e, #0f766e); }
 .equipment-card { transition: transform .18s ease, box-shadow .18s ease; }
 .equipment-card:hover { transform: translateY(-3px); box-shadow: 0 9px 20px rgba(11, 58, 110, .12); }
+.qr-image { width: min(100%, 256px); image-rendering: pixelated; }
+@media print { body * { visibility: hidden; } .print-label, .print-label * { visibility: visible; } .print-label { position: absolute; inset: 0; box-shadow: none !important; } .no-print { display: none !important; } }
 @media (max-width: 599px) { .page-container { padding: 24px 16px 90px; } .text-h4 { font-size: 1.7rem !important; } }
