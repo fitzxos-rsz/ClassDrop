@@ -25,10 +25,11 @@ func NewUsuarioHandler() *UsuarioHandler {
 }
 
 type userInput struct {
-	Nombre  string      `json:"nombre"`
-	Usuario string      `json:"usuario"`
-	Email   string      `json:"email"`
-	Roles   []uuid.UUID `json:"roles"`
+	Nombre   string      `json:"nombre"`
+	Usuario  string      `json:"usuario"`
+	Email    string      `json:"email"`
+	Password string      `json:"password"`
+	Roles    []uuid.UUID `json:"roles"`
 }
 
 func (h *UsuarioHandler) Create(c fiber.Ctx) error {
@@ -36,14 +37,17 @@ func (h *UsuarioHandler) Create(c fiber.Ctx) error {
 	if e := c.Bind().Body(&x); e != nil {
 		return domain.NewBadRequestError("Datos inválidos", nil)
 	}
-	id, p, e := h.svc.CreateUser(c.Context(), x.Nombre, x.Usuario, x.Email)
+	if ok, err := h.repo.AssignableRoleIDs(c.Context(), x.Roles); err != nil {
+		return domain.NewInternalError(err)
+	} else if !ok {
+		return domain.NewBadRequestError("Debe asignar únicamente el rol Docente o Secretaría", nil)
+	}
+	id, p, e := h.svc.CreateUser(c.Context(), x.Nombre, x.Usuario, x.Email, x.Password)
 	if e != nil {
 		return e
 	}
-	if len(x.Roles) > 0 {
-		if e = h.svc.SetRoles(c.Context(), id, x.Roles); e != nil {
-			return e
-		}
+	if e = h.svc.SetRoles(c.Context(), id, x.Roles); e != nil {
+		return e
 	}
 	return c.Status(201).JSON(fiber.Map{"id": id, "password_temporal": p})
 }
@@ -114,6 +118,11 @@ func (h *UsuarioHandler) Roles(c fiber.Ctx) error {
 	}
 	if e = c.Bind().Body(&x); e != nil {
 		return domain.NewBadRequestError("Datos inválidos", nil)
+	}
+	if ok, err := h.repo.AssignableRoleIDs(c.Context(), x.Roles); err != nil {
+		return domain.NewInternalError(err)
+	} else if !ok {
+		return domain.NewBadRequestError("Debe asignar únicamente el rol Docente o Secretaría", nil)
 	}
 	if e = h.svc.SetRoles(c.Context(), id, x.Roles); e != nil {
 		return e

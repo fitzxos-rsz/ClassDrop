@@ -28,7 +28,7 @@ func temporaryPassword() (string, error) {
 	}
 	return base64.RawURLEncoding.EncodeToString(b), nil
 }
-func (s *AdminService) CreateUser(ctx context.Context, n, u, e string) (uuid.UUID, string, error) {
+func (s *AdminService) CreateUser(ctx context.Context, n, u, e, password string) (uuid.UUID, string, error) {
 	u = strings.ToLower(strings.TrimSpace(u))
 	if strings.TrimSpace(n) == "" || len(u) < 3 || len(u) > 64 {
 		return uuid.Nil, "", domain.NewBadRequestError("Nombre y usuario de 3 a 64 caracteres son requeridos", nil)
@@ -39,16 +39,15 @@ func (s *AdminService) CreateUser(ctx context.Context, n, u, e string) (uuid.UUI
 	if !strings.Contains(e, "@") {
 		return uuid.Nil, "", domain.NewBadRequestError("Correo inválido", nil)
 	}
-	p, er := temporaryPassword()
-	if er != nil {
-		return uuid.Nil, "", er
+	if err := validatePassword(password); err != nil {
+		return uuid.Nil, "", err
 	}
-	h, er := HashPassword(p)
+	h, er := HashPassword(password)
 	if er != nil {
 		return uuid.Nil, "", er
 	}
 	id, er := s.repo.CreateUser(ctx, strings.TrimSpace(n), u, strings.ToLower(strings.TrimSpace(e)), h)
-	return id, p, er
+	return id, "", er
 }
 func (s *AdminService) SetActive(ctx context.Context, actor, target uuid.UUID, active bool) error {
 	if !active && actor == target {

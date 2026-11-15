@@ -120,3 +120,12 @@ func (r *AdminRepository) ListRoles(c context.Context) ([]RoleRow, error) {
 	}
 	return items, rows.Err()
 }
+
+func (r *AdminRepository) AssignableRoleIDs(c context.Context, roles []uuid.UUID) (bool, error) {
+	if len(roles) != 1 {
+		return false, nil
+	}
+	var count int
+	err := r.pool.QueryRow(c, `SELECT count(*) FROM roles WHERE id=$1 AND lower(nombre) IN ('profesor','administrativo')`, roles[0]).Scan(&count)
+	return count == 1, err
+}
