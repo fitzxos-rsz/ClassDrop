@@ -16,7 +16,7 @@ ON CONFLICT DO NOTHING;
 INSERT INTO rol_permiso(rol_id,permiso_id)
 SELECT r.id,p.id FROM roles r CROSS JOIN permisos p
 WHERE lower(r.nombre)='superadministrador'
-  AND p.nombre IN ('gestionar_cuentas','gestionar_usuarios')
+  AND p.nombre='gestionar_cuentas'
 ON CONFLICT DO NOTHING;
 
 -- +goose Down
