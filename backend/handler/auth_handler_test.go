@@ -17,7 +17,7 @@ import (
 
 type authRepoStub struct{ user *domain.UsuarioAuth }
 
-func (s *authRepoStub) FindAuthByEmail(_ context.Context, _ string) (*domain.UsuarioAuth, error) {
+func (s *authRepoStub) FindAuthByUsername(_ context.Context, _ string) (*domain.UsuarioAuth, error) {
 	return s.user, nil
 }
 func (s *authRepoStub) FindAuthByID(_ context.Context, _ uuid.UUID) (*domain.UsuarioAuth, error) {
@@ -34,7 +34,7 @@ func TestLoginMeLogoutFlow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	repo := &authRepoStub{user: &domain.UsuarioAuth{ID: uuid.New(), Nombre: "Ana", Email: "ana@uni.test", PasswordHash: hash, PasswordTemporal: true, Activo: true, SessionVersion: 1, Roles: []string{"Profesor"}, Permisos: []string{"crear_reserva"}}}
+	repo := &authRepoStub{user: &domain.UsuarioAuth{ID: uuid.New(), Nombre: "Ana", Usuario: "ana", Email: "ana@uni.test", PasswordHash: hash, PasswordTemporal: true, Activo: true, SessionVersion: 1, Roles: []string{"Profesor"}, Permisos: []string{"crear_reserva"}}}
 	store := session.NewStore(session.Config{CookieHTTPOnly: true, CookieSameSite: "Lax"})
 	middleware.InitSessionStore(store)
 	auth := service.NewAuthService(repo)
@@ -44,7 +44,7 @@ func TestLoginMeLogoutFlow(t *testing.T) {
 	app.Post("/login", h.Login)
 	app.Get("/me", middleware.Validate, h.Me)
 	app.Post("/logout", middleware.CSRF, h.Logout)
-	login := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(`{"email":"ana@uni.test","password":"contraseña de prueba segura"}`))
+	login := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(`{"usuario":"ana","password":"contraseña de prueba segura"}`))
 	login.Header.Set("Content-Type", "application/json")
 	resp, err := app.Test(login)
 	if err != nil || resp.StatusCode != http.StatusOK {

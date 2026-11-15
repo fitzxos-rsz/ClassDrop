@@ -11,7 +11,7 @@ import (
 )
 
 type AdminRepository interface {
-	CreateUser(context.Context, string, string, string) (uuid.UUID, error)
+	CreateUser(context.Context, string, string, string, string) (uuid.UUID, error)
 	SetUserActive(context.Context, uuid.UUID, bool) error
 	SetPasswordTemporary(context.Context, uuid.UUID, string) error
 	SetUserRoles(context.Context, uuid.UUID, []uuid.UUID) error
@@ -28,9 +28,16 @@ func temporaryPassword() (string, error) {
 	}
 	return base64.RawURLEncoding.EncodeToString(b), nil
 }
-func (s *AdminService) CreateUser(ctx context.Context, n, e string) (uuid.UUID, string, error) {
-	if strings.TrimSpace(n) == "" || !strings.Contains(e, "@") {
-		return uuid.Nil, "", domain.NewBadRequestError("Nombre y correo válidos son requeridos", nil)
+func (s *AdminService) CreateUser(ctx context.Context, n, u, e string) (uuid.UUID, string, error) {
+	u = strings.ToLower(strings.TrimSpace(u))
+	if strings.TrimSpace(n) == "" || len(u) < 3 || len(u) > 64 {
+		return uuid.Nil, "", domain.NewBadRequestError("Nombre y usuario de 3 a 64 caracteres son requeridos", nil)
+	}
+	if e == "" {
+		e = u + "@cuenta.local"
+	}
+	if !strings.Contains(e, "@") {
+		return uuid.Nil, "", domain.NewBadRequestError("Correo inválido", nil)
 	}
 	p, er := temporaryPassword()
 	if er != nil {
@@ -40,7 +47,7 @@ func (s *AdminService) CreateUser(ctx context.Context, n, e string) (uuid.UUID, 
 	if er != nil {
 		return uuid.Nil, "", er
 	}
-	id, er := s.repo.CreateUser(ctx, strings.TrimSpace(n), strings.ToLower(strings.TrimSpace(e)), h)
+	id, er := s.repo.CreateUser(ctx, strings.TrimSpace(n), u, strings.ToLower(strings.TrimSpace(e)), h)
 	return id, p, er
 }
 func (s *AdminService) SetActive(ctx context.Context, actor, target uuid.UUID, active bool) error {

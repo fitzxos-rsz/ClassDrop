@@ -21,7 +21,7 @@ const argonParallelism uint8 = 2
 const dummyPasswordHash = "$argon2id$v=19$m=65536,t=3,p=2$AAAAAAAAAAAAAAAAAAAAAA$VxFQxe7F6QHjh7rCYqaACfY7BY5c2UxGrrKa01R7M8E"
 
 type AuthRepository interface {
-	FindAuthByEmail(context.Context, string) (*domain.UsuarioAuth, error)
+	FindAuthByUsername(context.Context, string) (*domain.UsuarioAuth, error)
 	FindAuthByID(context.Context, uuid.UUID) (*domain.UsuarioAuth, error)
 	UpdatePassword(context.Context, uuid.UUID, string) error
 }
@@ -29,18 +29,18 @@ type AuthService struct{ users AuthRepository }
 
 func NewAuthService(users AuthRepository) *AuthService { return &AuthService{users: users} }
 
-func (s *AuthService) Login(ctx context.Context, email, password string) (*domain.UsuarioAuth, error) {
-	u, err := s.users.FindAuthByEmail(ctx, strings.TrimSpace(email))
+func (s *AuthService) Login(ctx context.Context, username, password string) (*domain.UsuarioAuth, error) {
+	u, err := s.users.FindAuthByUsername(ctx, strings.TrimSpace(username))
 	if err != nil {
 		return nil, err
 	}
 	if u == nil {
 		_ = verifyPassword(dummyPasswordHash, password)
-		return nil, domain.NewUnauthorizedError("Correo o contraseña incorrectos")
+		return nil, domain.NewUnauthorizedError("Usuario o contraseña incorrectos")
 	}
 	passwordOK := verifyPassword(u.PasswordHash, password)
 	if !u.Activo || !passwordOK {
-		return nil, domain.NewUnauthorizedError("Correo o contraseña incorrectos")
+		return nil, domain.NewUnauthorizedError("Usuario o contraseña incorrectos")
 	}
 	return u, nil
 }

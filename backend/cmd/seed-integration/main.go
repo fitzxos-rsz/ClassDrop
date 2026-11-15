@@ -19,17 +19,18 @@ func main() {
 		log.Fatal(e)
 	}
 	defer c.Close(context.Background())
-	for _, u := range []struct{ n, e, p, r string }{
-		{"Profesor integración", "profesor.integration@test.local", "Professor-test-2026", "Profesor"},
-		{"Profesor integración dos", "profesor2.integration@test.local", "Professor2-test-2026", "Profesor"},
-		{"Administrativo integración", "admin.integration@test.local", "Admin-test-2026", "Administrativo"},
+	for _, u := range []struct{ n, u, e, p, r string }{
+		{"Profesor integración", "profesor", "profesor.integration@test.local", "Professor-test-2026", "Profesor"},
+		{"Profesor integración dos", "profesor2", "profesor2.integration@test.local", "Professor2-test-2026", "Profesor"},
+		{"Secretaría integración", "secretaria", "admin.integration@test.local", "Admin-test-2026", "Administrativo"},
+		{"Superadministrador", "superadmin", "superadmin.integration@test.local", "SuperAdmin-test-2026", "SuperAdministrador"},
 	} {
 		h, e := service.HashPassword(u.p)
 		if e != nil {
 			log.Fatal(e)
 		}
 		id := uuid.New()
-		_, e = c.Exec(context.Background(), `INSERT INTO usuarios(id,nombre,email,password_hash,password_temporal)VALUES($1,$2,$3,$4,false) ON CONFLICT(email) DO NOTHING`, id, u.n, u.e, h)
+		_, e = c.Exec(context.Background(), `INSERT INTO usuarios(id,nombre,usuario,email,password_hash,password_temporal)VALUES($1,$2,$3,$4,$5,false) ON CONFLICT(email) DO NOTHING`, id, u.n, u.u, u.e, h)
 		if e != nil {
 			log.Fatal(e)
 		}

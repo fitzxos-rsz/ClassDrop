@@ -9,7 +9,7 @@ import (
 
 type adminStub struct{ active bool }
 
-func (s *adminStub) CreateUser(context.Context, string, string, string) (uuid.UUID, error) {
+func (s *adminStub) CreateUser(context.Context, string, string, string, string) (uuid.UUID, error) {
 	return uuid.New(), nil
 }
 func (s *adminStub) SetUserActive(context.Context, uuid.UUID, bool) error {

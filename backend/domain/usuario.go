@@ -6,6 +6,7 @@ import "github.com/google/uuid"
 type UsuarioAuth struct {
 	ID               uuid.UUID `json:"id"`
 	Nombre           string    `json:"nombre"`
+	Usuario          string    `json:"usuario"`
 	Email            string    `json:"email"`
 	PasswordHash     string    `json:"-"`
 	PasswordTemporal bool      `json:"password_temporal"`

@@ -7,7 +7,10 @@ const route = useRoute(); const router = useRouter(); const drawer = ref(false)
 const user = ref(null)
 const isPublic = computed(() => route.meta.public)
 const isStaff = computed(() => user.value?.permisos?.includes('gestionar_equipos'))
-const nav = computed(() => isStaff.value ? [
+const isSuperAdmin = computed(() => user.value?.permisos?.includes('gestionar_cuentas'))
+const nav = computed(() => isSuperAdmin.value ? [
+  { title: 'Cuentas', icon: 'mdi-account-supervisor-outline', to: '/cuentas' },
+] : isStaff.value ? [
   { title: 'Control', icon: 'mdi-view-dashboard-outline', to: '/' },
   { title: 'Inventario', icon: 'mdi-package-variant-closed-plus', to: '/inventario' },
   { title: 'Pendientes', icon: 'mdi-clipboard-alert-outline', to: '/pendientes' },
@@ -35,8 +38,8 @@ async function logout() { try { await api.logout() } finally { setCsrfToken('');
       <v-navigation-drawer v-model="drawer" :permanent="$vuetify.display.mdAndUp" width="250">
         <div class="pa-5 brand-block">
           <div class="text-overline text-medium-emphasis">PLATAFORMA UNIVERSITARIA</div>
-          <div class="text-h6 font-weight-bold">{{ isStaff ? 'Control de materiales' : 'Gestión simple' }}</div>
-          <div class="text-caption">{{ isStaff ? 'Recepción y resguardo' : 'Equipos para tu clase' }}</div>
+          <div class="text-h6 font-weight-bold">{{ isSuperAdmin ? 'Superadministración' : isStaff ? 'Control de materiales' : 'Gestión simple' }}</div>
+          <div class="text-caption">{{ isSuperAdmin ? 'Usuarios y accesos' : isStaff ? 'Recepción y resguardo' : 'Equipos para tu clase' }}</div>
         </div>
         <v-list nav density="comfortable" color="primary">
           <v-list-item v-for="item in nav" :key="item.to" :to="item.to" :prepend-icon="item.icon" :title="item.title" rounded="lg" />

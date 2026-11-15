@@ -35,6 +35,20 @@ func (h *RolHandler) Create(c fiber.Ctx) error {
 	}
 	return c.Status(201).JSON(fiber.Map{"id": id})
 }
+func (h *RolHandler) List(c fiber.Ctx) error {
+	var r *repository.AdminRepository
+	if database.DB != nil {
+		r = repository.NewAdminRepository(database.DB.Pool)
+	}
+	if r == nil {
+		return domain.NewInternalError(nil)
+	}
+	items, err := r.ListRoles(c.Context())
+	if err != nil {
+		return domain.NewInternalError(err)
+	}
+	return c.JSON(fiber.Map{"items": items})
+}
 func (h *RolHandler) Update(c fiber.Ctx) error {
 	id, e := uuid.Parse(c.Params("id"))
 	if e != nil {

@@ -31,7 +31,7 @@ func NewAuthHandlerWithService(store *session.Store, s *service.AuthService) *Au
 }
 
 type loginInput struct {
-	Email    string `json:"email"`
+	Usuario  string `json:"usuario"`
 	Password string `json:"password"`
 }
 type passwordInput struct {
@@ -40,10 +40,10 @@ type passwordInput struct {
 
 func (h *AuthHandler) Login(c fiber.Ctx) error {
 	var in loginInput
-	if err := c.Bind().Body(&in); err != nil || len(in.Email) > 254 || len(in.Password) > 128 {
+	if err := c.Bind().Body(&in); err != nil || len(in.Usuario) < 3 || len(in.Usuario) > 64 || len(in.Password) > 128 {
 		return domain.NewBadRequestError("Solicitud de inicio de sesión inválida", nil)
 	}
-	u, err := h.service.Login(c.Context(), in.Email, in.Password)
+	u, err := h.service.Login(c.Context(), in.Usuario, in.Password)
 	if err != nil {
 		slog.Warn("login_failed", slog.String("ip", c.IP()))
 		return err
@@ -97,7 +97,7 @@ func (h *AuthHandler) ChangePassword(c fiber.Ctx) error {
 	return c.SendStatus(fiber.StatusNoContent)
 }
 func publicUser(u *domain.UsuarioAuth) fiber.Map {
-	return fiber.Map{"id": u.ID, "nombre": u.Nombre, "email": u.Email, "roles": u.Roles, "permisos": u.Permisos, "password_temporal": u.PasswordTemporal}
+	return fiber.Map{"id": u.ID, "nombre": u.Nombre, "usuario": u.Usuario, "roles": u.Roles, "permisos": u.Permisos, "password_temporal": u.PasswordTemporal}
 }
 func newToken() (string, error) {
 	b := make([]byte, 32)

@@ -25,9 +25,10 @@ func NewUsuarioHandler() *UsuarioHandler {
 }
 
 type userInput struct {
-	Nombre string      `json:"nombre"`
-	Email  string      `json:"email"`
-	Roles  []uuid.UUID `json:"roles"`
+	Nombre  string      `json:"nombre"`
+	Usuario string      `json:"usuario"`
+	Email   string      `json:"email"`
+	Roles   []uuid.UUID `json:"roles"`
 }
 
 func (h *UsuarioHandler) Create(c fiber.Ctx) error {
@@ -35,7 +36,7 @@ func (h *UsuarioHandler) Create(c fiber.Ctx) error {
 	if e := c.Bind().Body(&x); e != nil {
 		return domain.NewBadRequestError("Datos inválidos", nil)
 	}
-	id, p, e := h.svc.CreateUser(c.Context(), x.Nombre, x.Email)
+	id, p, e := h.svc.CreateUser(c.Context(), x.Nombre, x.Usuario, x.Email)
 	if e != nil {
 		return e
 	}
@@ -70,7 +71,7 @@ func (h *UsuarioHandler) Update(c fiber.Ctx) error {
 	if e = c.Bind().Body(&x); e != nil {
 		return domain.NewBadRequestError("Datos inválidos", nil)
 	}
-	if e = h.repo.UpdateUser(c.Context(), id, x.Nombre, x.Email); e != nil {
+	if e = h.repo.UpdateUser(c.Context(), id, x.Nombre, x.Usuario, x.Email); e != nil {
 		return domain.NewInternalError(e)
 	}
 	return c.SendStatus(204)

@@ -25,9 +25,15 @@ export async function request(path, options = {}) {
 }
 
 export const api = {
-  login: (email, password) => request('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
+  login: (usuario, password) => request('/auth/login', { method: 'POST', body: JSON.stringify({ usuario, password }) }),
   logout: () => request('/auth/logout', { method: 'POST' }),
   me: () => request('/auth/me'),
+  users: (params = {}) => request(`/usuarios/?${new URLSearchParams(params)}`),
+  roles: () => request('/roles/'),
+  createUser: (payload) => request('/usuarios/', { method: 'POST', body: JSON.stringify(payload) }),
+  updateUser: (id, payload) => request(`/usuarios/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+  setUserActive: (id, activo) => request(`/usuarios/${id}/activo`, { method: 'PATCH', body: JSON.stringify({ activo }) }),
+  setUserRoles: (id, roles) => request(`/usuarios/${id}/roles`, { method: 'PUT', body: JSON.stringify({ roles }) }),
   catalog: (params = {}) => request(`/equipos/?${new URLSearchParams(params)}`),
   myReservations: () => request('/reservas/mias'),
   reservations: () => request('/reservas/'),
