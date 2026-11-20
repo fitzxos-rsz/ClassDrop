@@ -43,6 +43,7 @@ export const api = {
   pendingSummary: () => request('/pendientes/resumen'),
   pending: () => request('/pendientes'),
   locations: () => request('/ubicaciones/'),
+  createLocation: (payload) => request('/ubicaciones/', { method: 'POST', body: JSON.stringify(payload) }),
   createEquipment: (payload) => request('/equipos/', { method: 'POST', body: JSON.stringify(payload) }),
   updateEquipment: (id, payload) => request(`/equipos/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
   changeEquipmentState: (id, payload) => request(`/equipos/${id}/estado`, { method: 'PATCH', body: JSON.stringify(payload) }),
