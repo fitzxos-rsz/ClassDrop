@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, setCsrfToken } from './services/api'
 
-const route = useRoute(); const router = useRouter(); const drawer = ref(false)
+const route = useRoute(); const router = useRouter(); const drawer = ref(true)
 const user = ref(null)
 const isPublic = computed(() => route.meta.public)
 const isStaff = computed(() => user.value?.permisos?.includes('gestionar_equipos'))
@@ -37,7 +37,7 @@ async function logout() { try { await api.logout() } finally { setCsrfToken('');
         <v-btn icon="mdi-account-circle-outline" aria-label="Abrir perfil" @click="loadUser" />
         <v-btn icon="mdi-logout" aria-label="Cerrar sesión" @click="logout" />
       </v-app-bar>
-      <v-navigation-drawer v-model="drawer" :permanent="$vuetify.display.mdAndUp" width="250">
+      <v-navigation-drawer v-model="drawer" :permanent="$vuetify.display.mdAndUp" :temporary="!$vuetify.display.mdAndUp" width="270">
         <div class="pa-5 brand-block">
           <div class="d-flex align-center ga-2 mb-4">
             <v-avatar color="primary" size="34" rounded="lg"><v-icon icon="mdi-lan-connect" /></v-avatar>
