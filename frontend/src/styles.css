@@ -70,5 +70,16 @@ body { margin: 0; background: #FFF7EF; }
 .account-row:hover { transform: translateY(-2px); box-shadow: 0 11px 25px rgba(117, 77, 52, .10) !important; }
 .account-actions .v-btn { color: #745A4B; }
 .empty-accounts { background: linear-gradient(135deg, #FFFDFC, #FFF5EC) !important; }
+.inventory-form-card { overflow: hidden; border: 1px solid #F2C9AC !important; background: #FFFDFC !important; }
+.inventory-form-banner { display: flex; align-items: center; gap: 15px; min-height: 112px; padding: 24px 28px; color: #653924; background: radial-gradient(circle at 86% 5%, rgba(255, 244, 222, .85) 0 6%, transparent 6.5%), radial-gradient(circle at 91% 83%, rgba(255, 202, 151, .48) 0 8%, transparent 8.5%), linear-gradient(125deg, #FADABF, #F2A976); }
+.inventory-form-banner .text-overline { color: #A95427; font-weight: 800; letter-spacing: .13em; }
+.inventory-form-banner .v-card-title { color: #5C3524; font-size: 1.45rem; font-weight: 800; }
+.inventory-form-banner p { margin: 3px 0 0; color: #754A35; font-size: .84rem; }
+.inventory-form-icon { display: grid; width: 50px; height: 50px; flex: 0 0 50px; place-items: center; color: #FFF9F2; border: 1px solid rgba(255, 255, 255, .58); border-radius: 17px; background: rgba(186, 86, 37, .62); box-shadow: 0 8px 16px rgba(155, 71, 31, .18); }
+.inventory-form-card .v-field { border-radius: 13px; background: #FFF9F5 !important; }
+.inventory-form-card .v-field--focused { background: #FFFDFC !important; }
+.fixed-equipment { width: 100%; padding: 10px 13px; border: 1px solid #F0D7C5; border-radius: 13px; background: #FFF9F5; }
+.fixed-equipment .v-switch { min-height: 30px; }
+.fixed-equipment span { display: block; margin: -3px 0 0 40px; color: #897267; font-size: .72rem; }
 @media print { body * { visibility: hidden; } .print-label, .print-label * { visibility: visible; } .print-label { position: absolute; inset: 0; box-shadow: none !important; } .no-print { display: none !important; } }
-@media (max-width: 599px) { .page-container { padding: 18px 14px 82px; } .text-h4 { font-size: 1.62rem !important; } .page-container > section { margin-bottom: 16px !important; } .stat-card { min-height: 105px; } .v-card-text { padding: 16px !important; } .accounts-hero { align-items: flex-start; flex-direction: column; padding: 22px 20px; } .accounts-hero > div:last-child { width: 100%; justify-content: space-between; } .accounts-count { text-align: left; } .account-row .v-card-text { gap: 10px !important; } .account-actions .v-btn { min-width: 34px !important; width: 34px !important; } }
+@media (max-width: 599px) { .page-container { padding: 18px 14px 82px; } .text-h4 { font-size: 1.62rem !important; } .page-container > section { margin-bottom: 16px !important; } .stat-card { min-height: 105px; } .v-card-text { padding: 16px !important; } .accounts-hero { align-items: flex-start; flex-direction: column; padding: 22px 20px; } .accounts-hero > div:last-child { width: 100%; justify-content: space-between; } .accounts-count { text-align: left; } .account-row .v-card-text { gap: 10px !important; } .account-actions .v-btn { min-width: 34px !important; width: 34px !important; } .inventory-form-banner { align-items: flex-start; padding: 21px; } .inventory-form-banner .v-card-title { font-size: 1.22rem; } }
