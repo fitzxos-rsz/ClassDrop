@@ -34,6 +34,7 @@ export const api = {
   updateUser: (id, payload) => request(`/usuarios/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
   setUserActive: (id, activo) => request(`/usuarios/${id}/activo`, { method: 'PATCH', body: JSON.stringify({ activo }) }),
   setUserRoles: (id, roles) => request(`/usuarios/${id}/roles`, { method: 'PUT', body: JSON.stringify({ roles }) }),
+  setUserPassword: (id, password) => request(`/usuarios/${id}/password`, { method: 'PATCH', body: JSON.stringify({ password }) }),
   catalog: (params = {}) => request(`/equipos/?${new URLSearchParams(params)}`),
   myReservations: () => request('/reservas/mias'),
   reservations: () => request('/reservas/'),

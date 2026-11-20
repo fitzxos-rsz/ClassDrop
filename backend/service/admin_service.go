@@ -14,6 +14,7 @@ type AdminRepository interface {
 	CreateUser(context.Context, string, string, string, string) (uuid.UUID, error)
 	SetUserActive(context.Context, uuid.UUID, bool) error
 	SetPasswordTemporary(context.Context, uuid.UUID, string) error
+	SetPassword(context.Context, uuid.UUID, string) error
 	SetUserRoles(context.Context, uuid.UUID, []uuid.UUID) error
 	CreateRole(context.Context, string, []uuid.UUID) (uuid.UUID, error)
 	SetRole(context.Context, uuid.UUID, string, []uuid.UUID) error
@@ -65,6 +66,16 @@ func (s *AdminService) Reset(ctx context.Context, id uuid.UUID) (string, error) 
 		return "", e
 	}
 	return p, s.repo.SetPasswordTemporary(ctx, id, h)
+}
+func (s *AdminService) SetPassword(ctx context.Context, id uuid.UUID, password string) error {
+	if err := validatePassword(password); err != nil {
+		return err
+	}
+	hash, err := HashPassword(password)
+	if err != nil {
+		return err
+	}
+	return s.repo.SetPassword(ctx, id, hash)
 }
 func (s *AdminService) SetRoles(ctx context.Context, id uuid.UUID, roles []uuid.UUID) error {
 	return s.repo.SetUserRoles(ctx, id, roles)

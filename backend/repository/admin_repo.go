@@ -23,6 +23,10 @@ func (r *AdminRepository) SetPasswordTemporary(c context.Context, id uuid.UUID, 
 	_, e := r.pool.Exec(c, `UPDATE usuarios SET password_hash=$2,password_temporal=true WHERE id=$1`, id, h)
 	return e
 }
+func (r *AdminRepository) SetPassword(c context.Context, id uuid.UUID, h string) error {
+	_, e := r.pool.Exec(c, `UPDATE usuarios SET password_hash=$2,password_temporal=false,session_version=session_version+1 WHERE id=$1`, id, h)
+	return e
+}
 func (r *AdminRepository) SetUserRoles(c context.Context, id uuid.UUID, roles []uuid.UUID) error {
 	tx, e := r.pool.Begin(c)
 	if e != nil {
@@ -79,7 +83,7 @@ type UserRow struct {
 }
 
 func (r *AdminRepository) ListUsers(c context.Context, q string, limit, offset int) ([]UserRow, error) {
-	rows, e := r.pool.Query(c, `SELECT u.id,u.nombre,u.usuario,u.email,u.activo,u.password_temporal,COALESCE(array_agg(r.nombre) FILTER (WHERE r.nombre IS NOT NULL),'{}') FROM usuarios u LEFT JOIN usuario_rol ur ON ur.usuario_id=u.id LEFT JOIN roles r ON r.id=ur.rol_id WHERE u.nombre ILIKE '%'||$1||'%' OR u.usuario ILIKE '%'||$1||'%' GROUP BY u.id ORDER BY u.nombre LIMIT $2 OFFSET $3`, q, limit, offset)
+	rows, e := r.pool.Query(c, `SELECT u.id,u.nombre,u.usuario,u.email,u.activo,u.password_temporal,COALESCE(array_agg(r.nombre) FILTER (WHERE r.nombre IS NOT NULL),'{}') FROM usuarios u LEFT JOIN usuario_rol ur ON ur.usuario_id=u.id LEFT JOIN roles r ON r.id=ur.rol_id WHERE (u.nombre ILIKE '%'||$1||'%' OR u.usuario ILIKE '%'||$1||'%') AND EXISTS (SELECT 1 FROM usuario_rol ur2 JOIN roles r2 ON r2.id=ur2.rol_id WHERE ur2.usuario_id=u.id AND lower(r2.nombre) IN ('profesor','administrativo')) GROUP BY u.id ORDER BY u.nombre LIMIT $2 OFFSET $3`, q, limit, offset)
 	if e != nil {
 		return nil, e
 	}
@@ -93,6 +97,12 @@ func (r *AdminRepository) ListUsers(c context.Context, q string, limit, offset i
 		out = append(out, x)
 	}
 	return out, rows.Err()
+}
+
+func (r *AdminRepository) IsAssignableUser(c context.Context, id uuid.UUID) (bool, error) {
+	var count int
+	err := r.pool.QueryRow(c, `SELECT count(*) FROM usuario_rol ur JOIN roles r ON r.id=ur.rol_id WHERE ur.usuario_id=$1 AND lower(r.nombre) IN ('profesor','administrativo')`, id).Scan(&count)
+	return count == 1, err
 }
 func (r *AdminRepository) UpdateUser(c context.Context, id uuid.UUID, n, u, e string) error {
 	_, x := r.pool.Exec(c, `UPDATE usuarios SET nombre=$2,usuario=$3,email=$4 WHERE id=$1`, id, n, u, e)

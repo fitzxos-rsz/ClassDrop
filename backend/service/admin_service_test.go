@@ -17,6 +17,7 @@ func (s *adminStub) SetUserActive(context.Context, uuid.UUID, bool) error {
 	return nil
 }
 func (s *adminStub) SetPasswordTemporary(context.Context, uuid.UUID, string) error { return nil }
+func (s *adminStub) SetPassword(context.Context, uuid.UUID, string) error          { return nil }
 func (s *adminStub) SetUserRoles(context.Context, uuid.UUID, []uuid.UUID) error    { return nil }
 func (s *adminStub) CreateRole(context.Context, string, []uuid.UUID) (uuid.UUID, error) {
 	return uuid.New(), nil

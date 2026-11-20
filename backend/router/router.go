@@ -58,6 +58,7 @@ func SetupRoutes(app *fiber.App, s *session.Store) {
 	usuarios.Patch("/:id", middleware.CSRF, usuarioHandler.Update)
 	usuarios.Patch("/:id/activo", middleware.CSRF, usuarioHandler.Active)
 	usuarios.Post("/:id/restablecer-password", middleware.CSRF, usuarioHandler.Reset)
+	usuarios.Patch("/:id/password", middleware.CSRF, usuarioHandler.Password)
 	usuarios.Put("/:id/roles", middleware.CSRF, usuarioHandler.Roles)
 	roles := api.Group("/roles", middleware.Validate)
 	rolHandler := handler.NewRolHandler()

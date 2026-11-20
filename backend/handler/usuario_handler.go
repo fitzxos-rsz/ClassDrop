@@ -75,6 +75,11 @@ func (h *UsuarioHandler) Update(c fiber.Ctx) error {
 	if e = c.Bind().Body(&x); e != nil {
 		return domain.NewBadRequestError("Datos inválidos", nil)
 	}
+	if ok, err := h.repo.IsAssignableUser(c.Context(), id); err != nil {
+		return domain.NewInternalError(err)
+	} else if !ok {
+		return domain.NewForbiddenError("Solo puede gestionar docentes y secretarías")
+	}
 	if e = h.repo.UpdateUser(c.Context(), id, x.Nombre, x.Usuario, x.Email); e != nil {
 		return domain.NewInternalError(e)
 	}
@@ -90,6 +95,11 @@ func (h *UsuarioHandler) Active(c fiber.Ctx) error {
 	}
 	if e = c.Bind().Body(&x); e != nil {
 		return domain.NewBadRequestError("Datos inválidos", nil)
+	}
+	if ok, err := h.repo.IsAssignableUser(c.Context(), id); err != nil {
+		return domain.NewInternalError(err)
+	} else if !ok {
+		return domain.NewForbiddenError("Solo puede gestionar docentes y secretarías")
 	}
 	a := c.Locals(middleware.UserLocalKey).(*domain.UsuarioAuth)
 	if e = h.svc.SetActive(c.Context(), a.ID, id, x.Activo); e != nil {
@@ -107,6 +117,27 @@ func (h *UsuarioHandler) Reset(c fiber.Ctx) error {
 		return e
 	}
 	return c.JSON(fiber.Map{"password_temporal": p})
+}
+func (h *UsuarioHandler) Password(c fiber.Ctx) error {
+	id, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return domain.NewBadRequestError("ID inválido", nil)
+	}
+	if ok, repoErr := h.repo.IsAssignableUser(c.Context(), id); repoErr != nil {
+		return domain.NewInternalError(repoErr)
+	} else if !ok {
+		return domain.NewForbiddenError("Solo puede gestionar docentes y secretarías")
+	}
+	var input struct {
+		Password string `json:"password"`
+	}
+	if err = c.Bind().Body(&input); err != nil {
+		return domain.NewBadRequestError("Datos inválidos", nil)
+	}
+	if err = h.svc.SetPassword(c.Context(), id, input.Password); err != nil {
+		return err
+	}
+	return c.SendStatus(fiber.StatusNoContent)
 }
 func (h *UsuarioHandler) Roles(c fiber.Ctx) error {
 	id, e := uuid.Parse(c.Params("id"))

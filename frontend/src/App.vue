@@ -9,7 +9,10 @@ const isPublic = computed(() => route.meta.public)
 const isStaff = computed(() => user.value?.permisos?.includes('gestionar_equipos'))
 const isSuperAdmin = computed(() => user.value?.permisos?.includes('gestionar_cuentas'))
 const nav = computed(() => isSuperAdmin.value ? [
-  { title: 'Cuentas', icon: 'mdi-account-supervisor-outline', to: '/cuentas' },
+  { title: 'SECRETARIAS', heading: true },
+  { title: 'Gestionar secretarias', icon: 'mdi-account-tie-outline', to: '/cuentas/secretarias' },
+  { title: 'DOCENTES', heading: true },
+  { title: 'Gestionar docentes', icon: 'mdi-school-outline', to: '/cuentas/docentes' },
 ] : isStaff.value ? [
   { title: 'Control', icon: 'mdi-view-dashboard-outline', to: '/' },
   { title: 'Inventario', icon: 'mdi-package-variant-closed-plus', to: '/inventario' },
@@ -21,6 +24,7 @@ const nav = computed(() => isSuperAdmin.value ? [
   { title: 'Disponibilidad', icon: 'mdi-projector-screen-outline', to: '/catalogo' },
   { title: 'Mi actividad', icon: 'mdi-calendar-clock-outline', to: '/actividad' },
 ])
+const navLinks = computed(() => nav.value.filter((item) => !item.heading))
 async function loadUser() { try { user.value = (await api.me()).usuario } catch { user.value = null } }
 async function logout() { try { await api.logout() } finally { setCsrfToken(''); user.value = null; router.push('/login') } }
 </script>
@@ -42,7 +46,7 @@ async function logout() { try { await api.logout() } finally { setCsrfToken('');
           <div class="text-caption">{{ isSuperAdmin ? 'Usuarios y accesos' : isStaff ? 'Recepción y resguardo' : 'Equipos para tu clase' }}</div>
         </div>
         <v-list nav density="comfortable" color="primary">
-          <v-list-item v-for="item in nav" :key="item.to" :to="item.to" :prepend-icon="item.icon" :title="item.title" rounded="lg" />
+          <template v-for="item in nav" :key="item.title"><v-list-subheader v-if="item.heading" class="font-weight-bold text-caption">{{ item.title }}</v-list-subheader><v-list-item v-else :to="item.to" :prepend-icon="item.icon" :title="item.title" rounded="lg" /></template>
         </v-list>
       </v-navigation-drawer>
     </template>
@@ -50,7 +54,7 @@ async function logout() { try { await api.logout() } finally { setCsrfToken('');
       <router-view @user-loaded="user = $event" />
     </v-main>
     <v-bottom-navigation v-if="!isPublic" class="d-md-none" color="primary" grow elevation="8">
-      <v-btn v-for="item in nav.slice(0, 4)" :key="item.to" :to="item.to" :icon="item.icon" :value="item.to"><span>{{ item.title }}</span></v-btn>
+      <v-btn v-for="item in navLinks.slice(0, 4)" :key="item.to" :to="item.to" :icon="item.icon" :value="item.to"><span>{{ item.title }}</span></v-btn>
     </v-bottom-navigation>
   </v-app>
 </template>
