@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"log"
 	"os"
 	"strings"
@@ -28,6 +29,9 @@ func main() {
 
 	// 2. Conectar a PostgreSQL (pool con pgxpool)
 	database.ConnectDB()
+	if err := database.BootstrapSuperAdmin(context.Background(), database.DB.Pool, config.Env.App.BootstrapUsername, config.Env.App.BootstrapPassword); err != nil {
+		log.Fatalf("Error preparando la cuenta SuperAdministrador: %v", err)
+	}
 
 	// 3. Almacenamiento Redis para sesiones con gofiber/storage/redis/v3
 	redisStorage := redisstorage.New(redisstorage.Config{

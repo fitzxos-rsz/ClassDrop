@@ -44,6 +44,8 @@ type AppConfig struct {
 	FrontURL               string
 	MaxActiveReservations  int
 	VencimientoGraciaMin   int
+	BootstrapUsername      string
+	BootstrapPassword      string
 }
 
 type DBConfig struct {
@@ -108,6 +110,8 @@ func LoadConfig() (*Config, error) {
 			FrontURL:               strings.TrimRight(getEnv("FRONT_URL", "http://localhost:5173"), "/"),
 			MaxActiveReservations:  getEnvInt("MAX_ACTIVE_RESERVATIONS", 3),
 			VencimientoGraciaMin:   getEnvInt("VENCIMIENTO_GRACIA_MIN", 15),
+			BootstrapUsername:      strings.TrimSpace(os.Getenv("SUPERADMIN_USERNAME")),
+			BootstrapPassword:      os.Getenv("SUPERADMIN_PASSWORD"),
 		},
 		DB: DBConfig{
 			Host:            getEnv("DB_HOST", "localhost"),
