@@ -144,7 +144,7 @@ func (h *ReservaHandler) Mias(c fiber.Ctx) error { return h.list(c, true) }
 func (h *ReservaHandler) List(c fiber.Ctx) error { return h.list(c, false) }
 func (h *ReservaHandler) list(c fiber.Ctx, mine bool) error {
 	u := c.Locals(middleware.UserLocalKey).(*domain.UsuarioAuth)
-	q := `SELECT v.id,v.fecha,v.rango_horario,v.tipo_clase,v.grupo,v.recurso_codigo,v.ubicacion,v.profesor_nombre,v.estado,v.vencido FROM v_reservas_detalle v JOIN reservas r ON r.id=v.id WHERE true`
+	q := `SELECT v.id,v.fecha,v.rango_horario::text,v.tipo_clase,v.grupo,v.recurso_codigo,v.ubicacion,v.profesor_nombre,v.estado,v.vencido FROM v_reservas_detalle v JOIN reservas r ON r.id=v.id WHERE true`
 	args := []any{}
 	if mine {
 		q += ` AND r.profesor_id=$1`
