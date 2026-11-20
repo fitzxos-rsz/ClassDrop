@@ -53,5 +53,22 @@ body { margin: 0; background: #FFF7EF; }
 .v-navigation-drawer .v-list-item--active { background: #FCE3D0 !important; color: #B96231 !important; }
 .v-bottom-navigation { background: #FFFDFC !important; border-top: 1px solid #F0DDCD; }
 .v-bottom-navigation .v-btn--active { color: #C96E3A !important; }
+.brand-name { color: #693B26; font-size: .92rem; line-height: 1.1; }
+.accounts-page { max-width: 1040px; }
+.accounts-hero { display: flex; gap: 24px; align-items: end; justify-content: space-between; margin: 8px 0 24px; padding: 27px 30px; border: 1px solid #F0DDCD; border-radius: 22px; background: linear-gradient(112deg, #FFFDFC 0%, #FFF5EC 70%, #FBE4CF 100%); box-shadow: 0 7px 22px rgba(117, 77, 52, .06); }
+.accounts-hero h1 { margin: 4px 0 5px; font-size: clamp(1.75rem, 3vw, 2.2rem); font-weight: 800; }
+.accounts-hero p { margin: 0; color: #806A5D; }
+.eyebrow { display: flex; align-items: center; gap: 6px; color: #B96231; font-size: .7rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+.accounts-count { display: grid; line-height: 1.05; min-width: 74px; text-align: right; }
+.accounts-count strong { color: #AC5A2E; font-size: 1.5rem; }
+.accounts-count span { color: #8A7467; font-size: .72rem; }
+.accounts-toolbar { background: rgba(255, 253, 252, .87) !important; }
+.accounts-toolbar .v-card-text { padding: 8px 15px !important; }
+.accounts-toolbar .v-field { background: transparent !important; }
+.accounts-list { display: grid; gap: 11px; }
+.account-row { transition: transform .18s ease, box-shadow .18s ease; background: rgba(255, 253, 252, .9) !important; }
+.account-row:hover { transform: translateY(-2px); box-shadow: 0 11px 25px rgba(117, 77, 52, .10) !important; }
+.account-actions .v-btn { color: #745A4B; }
+.empty-accounts { background: linear-gradient(135deg, #FFFDFC, #FFF5EC) !important; }
 @media print { body * { visibility: hidden; } .print-label, .print-label * { visibility: visible; } .print-label { position: absolute; inset: 0; box-shadow: none !important; } .no-print { display: none !important; } }
-@media (max-width: 599px) { .page-container { padding: 18px 14px 82px; } .text-h4 { font-size: 1.62rem !important; } .page-container > section { margin-bottom: 16px !important; } .stat-card { min-height: 105px; } .v-card-text { padding: 16px !important; } }
+@media (max-width: 599px) { .page-container { padding: 18px 14px 82px; } .text-h4 { font-size: 1.62rem !important; } .page-container > section { margin-bottom: 16px !important; } .stat-card { min-height: 105px; } .v-card-text { padding: 16px !important; } .accounts-hero { align-items: flex-start; flex-direction: column; padding: 22px 20px; } .accounts-hero > div:last-child { width: 100%; justify-content: space-between; } .accounts-count { text-align: left; } .account-row .v-card-text { gap: 10px !important; } .account-actions .v-btn { min-width: 34px !important; width: 34px !important; } }

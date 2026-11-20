@@ -9,10 +9,8 @@ const isPublic = computed(() => route.meta.public)
 const isStaff = computed(() => user.value?.permisos?.includes('gestionar_equipos'))
 const isSuperAdmin = computed(() => user.value?.permisos?.includes('gestionar_cuentas'))
 const nav = computed(() => isSuperAdmin.value ? [
-  { title: 'SECRETARIAS', heading: true },
-  { title: 'Gestionar secretarias', icon: 'mdi-account-tie-outline', to: '/cuentas/secretarias' },
-  { title: 'DOCENTES', heading: true },
-  { title: 'Gestionar docentes', icon: 'mdi-school-outline', to: '/cuentas/docentes' },
+  { title: 'Secretarias', icon: 'mdi-account-tie-outline', to: '/cuentas/secretarias' },
+  { title: 'Docentes', icon: 'mdi-school-outline', to: '/cuentas/docentes' },
 ] : isStaff.value ? [
   { title: 'Control', icon: 'mdi-view-dashboard-outline', to: '/' },
   { title: 'Inventario', icon: 'mdi-package-variant-closed-plus', to: '/inventario' },
@@ -41,9 +39,13 @@ async function logout() { try { await api.logout() } finally { setCsrfToken('');
       </v-app-bar>
       <v-navigation-drawer v-model="drawer" :permanent="$vuetify.display.mdAndUp" width="250">
         <div class="pa-5 brand-block">
+          <div class="d-flex align-center ga-2 mb-4">
+            <v-avatar color="primary" size="34" rounded="lg"><v-icon icon="mdi-lan-connect" /></v-avatar>
+            <div class="font-weight-black brand-name">Préstamo de equipos</div>
+          </div>
           <div class="text-overline text-medium-emphasis">PLATAFORMA UNIVERSITARIA</div>
           <div class="text-h6 font-weight-bold">{{ isSuperAdmin ? 'Superadministración' : isStaff ? 'Control de materiales' : 'Gestión simple' }}</div>
-          <div class="text-caption">{{ isSuperAdmin ? 'Usuarios y accesos' : isStaff ? 'Recepción y resguardo' : 'Equipos para tu clase' }}</div>
+          <div class="text-caption">{{ isSuperAdmin ? 'Gestiona accesos del personal' : isStaff ? 'Recepción y resguardo' : 'Equipos para tu clase' }}</div>
         </div>
         <v-list nav density="comfortable" color="primary">
           <template v-for="item in nav" :key="item.title"><v-list-subheader v-if="item.heading" class="font-weight-bold text-caption">{{ item.title }}</v-list-subheader><v-list-item v-else :to="item.to" :prepend-icon="item.icon" :title="item.title" rounded="lg" /></template>

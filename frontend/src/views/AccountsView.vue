@@ -17,4 +17,59 @@ function openDelete(user) { selected.value = user; deleteDialog.value = true }
 async function remove() { saving.value = true; try { await api.setUserActive(selected.value.id, false); deleteDialog.value = false; notice.value = 'Cuenta eliminada del acceso.'; await load() } catch (e) { error.value = e.message } finally { saving.value = false } }
 watch(() => props.roleName, load); onMounted(load)
 </script>
-<template><v-container class="page-container"><section class="d-flex flex-wrap align-center justify-space-between ga-3 mb-5"><div><div class="text-overline text-primary">SUPERADMINISTRACIÓN</div><h1 class="text-h4 font-weight-bold">{{ title }}</h1><p class="text-medium-emphasis mb-0">Crea, edita, elimina y restablece accesos de {{ title.toLowerCase() }}.</p></div><v-btn color="primary" :prepend-icon="icon" @click="create">Agregar {{ singleTitle.toLowerCase() }}</v-btn></section><v-alert v-if="notice" type="success" variant="tonal" class="mb-4" closable @click:close="notice = ''">{{ notice }}</v-alert><v-alert v-if="error" type="error" variant="tonal" class="mb-4" closable @click:close="error = ''">{{ error }}</v-alert><v-card rounded="lg" border class="mb-4"><v-card-text><v-text-field v-model="search" :label="`Buscar ${singleTitle.toLowerCase()}`" prepend-inner-icon="mdi-magnify" density="compact" variant="outlined" hide-details /></v-card-text></v-card><v-skeleton-loader v-if="loading" type="list-item-three-line@5" /><v-card v-else rounded="lg" border><v-list v-if="visibleUsers.length" lines="two"><v-list-item v-for="user in visibleUsers" :key="user.id"><template #prepend><v-avatar color="secondary" variant="tonal"><v-icon :icon="icon" /></v-avatar></template><v-list-item-title class="font-weight-bold">{{ user.nombre }}</v-list-item-title><v-list-item-subtitle>@{{ user.usuario }}</v-list-item-subtitle><template #append><v-btn icon="mdi-key-outline" variant="text" aria-label="Restablecer contraseña" @click="openReset(user)" /><v-btn icon="mdi-pencil-outline" variant="text" aria-label="Editar cuenta" @click="edit(user)" /><v-btn icon="mdi-delete-outline" color="error" variant="text" aria-label="Eliminar cuenta" @click="openDelete(user)" /></template></v-list-item></v-list><v-card-text v-else class="text-center text-medium-emphasis py-8">No hay {{ title.toLowerCase() }} registradas.</v-card-text></v-card><v-dialog v-model="accountDialog" max-width="580"><v-card rounded="xl"><v-card-title class="pt-6 px-6">{{ form.id ? `Editar ${singleTitle.toLowerCase()}` : `Agregar ${singleTitle.toLowerCase()}` }}</v-card-title><v-card-text class="px-6 pt-5"><v-form @submit.prevent="save"><v-text-field v-model="form.nombre" label="Nombre completo *" variant="outlined" required /><v-text-field v-model="form.usuario" label="Usuario *" prefix="@" variant="outlined" required /><v-text-field v-if="!form.id" v-model="form.password" label="Contraseña *" type="password" hint="Mínimo 12 caracteres" persistent-hint variant="outlined" required /><v-text-field v-model="form.email" label="Correo de contacto (opcional)" type="email" variant="outlined" /><div class="d-flex justify-end ga-3"><v-btn variant="text" @click="accountDialog = false">Cancelar</v-btn><v-btn type="submit" color="primary" :loading="saving">Guardar</v-btn></div></v-form></v-card-text></v-card></v-dialog><v-dialog v-model="resetDialog" max-width="480"><v-card rounded="xl"><v-card-title class="pt-6 px-6">Restablecer contraseña</v-card-title><v-card-text class="px-6"><p class="text-body-2">Asigna una nueva contraseña para {{ selected?.nombre }}.</p><v-text-field v-model="newPassword" label="Nueva contraseña *" type="password" hint="Mínimo 12 caracteres" persistent-hint variant="outlined" /><div class="d-flex justify-end ga-3"><v-btn variant="text" @click="resetDialog = false">Cancelar</v-btn><v-btn color="primary" :loading="saving" :disabled="newPassword.length < 12" @click="resetPassword">Restablecer</v-btn></div></v-card-text></v-card></v-dialog><v-dialog v-model="deleteDialog" max-width="480"><v-card rounded="xl"><v-card-title class="pt-6 px-6">Eliminar cuenta</v-card-title><v-card-text class="px-6"><p>¿Seguro que deseas eliminar el acceso de <strong>{{ selected?.nombre }}</strong>?</p><p class="text-caption text-medium-emphasis">La cuenta se desactivará y el historial institucional se conservará.</p><div class="d-flex justify-end ga-3"><v-btn variant="text" @click="deleteDialog = false">Cancelar</v-btn><v-btn color="error" :loading="saving" @click="remove">Eliminar</v-btn></div></v-card-text></v-card></v-dialog></v-container></template>
+<template>
+  <v-container class="page-container accounts-page">
+    <section class="accounts-hero">
+      <div>
+        <div class="eyebrow"><v-icon size="15" icon="mdi-shield-account-outline" /> Superadministración</div>
+        <h1>{{ title }}</h1>
+        <p>Administra los accesos de {{ title.toLowerCase() }} desde un solo lugar.</p>
+      </div>
+      <div class="d-flex align-center ga-3">
+        <div class="accounts-count"><strong>{{ visibleUsers.length }}</strong><span>{{ visibleUsers.length === 1 ? singleTitle : title }}</span></div>
+        <v-btn color="primary" size="large" :prepend-icon="icon" @click="create">Agregar {{ singleTitle.toLowerCase() }}</v-btn>
+      </div>
+    </section>
+
+    <v-alert v-if="notice" type="success" variant="tonal" class="mb-4" closable @click:close="notice = ''">{{ notice }}</v-alert>
+    <v-alert v-if="error" type="error" variant="tonal" class="mb-4" closable @click:close="error = ''">{{ error }}</v-alert>
+
+    <v-card class="accounts-toolbar mb-5" rounded="xl" border>
+      <v-card-text class="d-flex align-center ga-3">
+        <v-avatar color="primary" variant="tonal" rounded="lg"><v-icon icon="mdi-magnify" /></v-avatar>
+        <v-text-field v-model="search" :label="`Buscar ${singleTitle.toLowerCase()} por nombre o usuario`" density="comfortable" variant="plain" hide-details clearable />
+      </v-card-text>
+    </v-card>
+
+    <v-skeleton-loader v-if="loading" type="list-item-avatar-two-line@4" />
+    <div v-else-if="visibleUsers.length" class="accounts-list">
+      <v-card v-for="user in visibleUsers" :key="user.id" class="account-row" rounded="xl" border>
+        <v-card-text class="d-flex align-center ga-4 pa-4">
+          <v-avatar color="secondary" variant="tonal" size="48" rounded="lg"><v-icon :icon="icon" /></v-avatar>
+          <div class="flex-grow-1 min-w-0">
+            <div class="font-weight-bold text-body-1 text-truncate">{{ user.nombre }}</div>
+            <div class="text-caption text-medium-emphasis d-flex align-center ga-1"><v-icon size="15" icon="mdi-at" />{{ user.usuario }}</div>
+          </div>
+          <v-chip size="small" color="success" variant="tonal" prepend-icon="mdi-check-circle-outline" class="d-none d-sm-flex">Activo</v-chip>
+          <div class="account-actions d-flex ga-1">
+            <v-btn icon="mdi-key-outline" variant="text" aria-label="Restablecer contraseña" @click="openReset(user)" />
+            <v-btn icon="mdi-pencil-outline" variant="text" aria-label="Editar cuenta" @click="edit(user)" />
+            <v-btn icon="mdi-delete-outline" color="error" variant="text" aria-label="Eliminar cuenta" @click="openDelete(user)" />
+          </div>
+        </v-card-text>
+      </v-card>
+    </div>
+    <v-card v-else class="empty-accounts" rounded="xl" border>
+      <v-card-text class="text-center py-12">
+        <v-avatar color="primary" variant="tonal" size="58" class="mb-3"><v-icon :icon="icon" size="30" /></v-avatar>
+        <div class="text-h6 font-weight-bold">Aún no hay {{ title.toLowerCase() }}</div>
+        <div class="text-body-2 text-medium-emphasis mt-1">Crea la primera cuenta para habilitar su acceso.</div>
+        <v-btn class="mt-5" color="primary" variant="tonal" :prepend-icon="icon" @click="create">Agregar {{ singleTitle.toLowerCase() }}</v-btn>
+      </v-card-text>
+    </v-card>
+
+    <v-dialog v-model="accountDialog" max-width="580"><v-card rounded="xl"><v-card-title class="pt-6 px-6">{{ form.id ? `Editar ${singleTitle.toLowerCase()}` : `Agregar ${singleTitle.toLowerCase()}` }}</v-card-title><v-card-text class="px-6 pt-5"><v-form @submit.prevent="save"><v-text-field v-model="form.nombre" label="Nombre completo *" variant="outlined" required /><v-text-field v-model="form.usuario" label="Usuario *" prefix="@" variant="outlined" required /><v-text-field v-if="!form.id" v-model="form.password" label="Contraseña *" type="password" hint="Mínimo 12 caracteres" persistent-hint variant="outlined" required /><v-text-field v-model="form.email" label="Correo de contacto (opcional)" type="email" variant="outlined" /><div class="d-flex justify-end ga-3"><v-btn variant="text" @click="accountDialog = false">Cancelar</v-btn><v-btn type="submit" color="primary" :loading="saving">Guardar</v-btn></div></v-form></v-card-text></v-card></v-dialog>
+    <v-dialog v-model="resetDialog" max-width="480"><v-card rounded="xl"><v-card-title class="pt-6 px-6">Restablecer contraseña</v-card-title><v-card-text class="px-6"><p class="text-body-2">Asigna una nueva contraseña para {{ selected?.nombre }}.</p><v-text-field v-model="newPassword" label="Nueva contraseña *" type="password" hint="Mínimo 12 caracteres" persistent-hint variant="outlined" /><div class="d-flex justify-end ga-3"><v-btn variant="text" @click="resetDialog = false">Cancelar</v-btn><v-btn color="primary" :loading="saving" :disabled="newPassword.length < 12" @click="resetPassword">Restablecer</v-btn></div></v-card-text></v-card></v-dialog>
+    <v-dialog v-model="deleteDialog" max-width="480"><v-card rounded="xl"><v-card-title class="pt-6 px-6">Eliminar cuenta</v-card-title><v-card-text class="px-6"><p>¿Seguro que deseas eliminar el acceso de <strong>{{ selected?.nombre }}</strong>?</p><p class="text-caption text-medium-emphasis">La cuenta se desactivará y el historial institucional se conservará.</p><div class="d-flex justify-end ga-3"><v-btn variant="text" @click="deleteDialog = false">Cancelar</v-btn><v-btn color="error" :loading="saving" @click="remove">Eliminar</v-btn></div></v-card-text></v-card></v-dialog>
+  </v-container>
+</template>
