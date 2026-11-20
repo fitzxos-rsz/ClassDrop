@@ -11,8 +11,9 @@ type InventarioRepository struct{ pool *pgxpool.Pool }
 func NewInventarioRepository(p *pgxpool.Pool) *InventarioRepository { return &InventarioRepository{p} }
 
 type Ubicacion struct {
-	ID           uuid.UUID `json:"id"`
-	Nombre, Tipo string
+	ID     uuid.UUID `json:"id"`
+	Nombre string    `json:"nombre"`
+	Tipo   string    `json:"tipo"`
 }
 
 func (r *InventarioRepository) CreateUbicacion(c context.Context, n, t string) (uuid.UUID, error) {
@@ -39,9 +40,13 @@ func (r *InventarioRepository) ListUbicaciones(c context.Context) ([]Ubicacion, 
 }
 
 type Equipo struct {
-	ID                                      uuid.UUID `json:"id"`
-	Codigo, Nombre, Tipo, Estado, Ubicacion string
-	Fijo                                    bool `json:"fijo_de_aula"`
+	ID        uuid.UUID `json:"id"`
+	Codigo    string    `json:"codigo"`
+	Nombre    string    `json:"nombre"`
+	Tipo      string    `json:"tipo"`
+	Estado    string    `json:"estado"`
+	Ubicacion string    `json:"ubicacion"`
+	Fijo      bool      `json:"fijo_de_aula"`
 }
 
 func (r *InventarioRepository) CreateEquipo(c context.Context, cod, n, t string, u uuid.UUID, f bool) (uuid.UUID, error) {
