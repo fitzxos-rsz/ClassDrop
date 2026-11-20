@@ -30,24 +30,26 @@ async function logout() { try { await api.logout() } finally { setCsrfToken('');
 <template>
   <v-app>
     <template v-if="!isPublic">
-      <v-app-bar color="primary" density="comfortable" elevation="1">
+      <v-app-bar class="main-app-bar" density="comfortable" elevation="0">
         <v-app-bar-nav-icon class="d-md-none" @click="drawer = !drawer" />
-        <v-icon class="ml-2 mr-2" icon="mdi-lan-connect" />
+        <v-avatar class="app-mark ml-2 mr-2" size="34" rounded="lg"><v-icon icon="mdi-cube-outline" /></v-avatar>
         <v-app-bar-title class="font-weight-bold">Préstamo de equipos</v-app-bar-title>
-        <v-btn icon="mdi-account-circle-outline" aria-label="Abrir perfil" @click="loadUser" />
+        <v-btn icon="mdi-bell-outline" aria-label="Ver notificaciones" />
+        <v-btn class="account-top-button d-none d-sm-flex" prepend-icon="mdi-account-circle-outline" variant="text" @click="loadUser">{{ user?.nombre || 'Mi cuenta' }}</v-btn>
         <v-btn icon="mdi-logout" aria-label="Cerrar sesión" @click="logout" />
       </v-app-bar>
-      <v-navigation-drawer v-model="drawer" :permanent="$vuetify.display.mdAndUp" :temporary="!$vuetify.display.mdAndUp" width="270">
+      <v-navigation-drawer v-model="drawer" class="main-drawer" :permanent="$vuetify.display.mdAndUp" :temporary="!$vuetify.display.mdAndUp" width="282">
         <div class="pa-5 brand-block">
           <div class="d-flex align-center ga-2 mb-4">
-            <v-avatar color="primary" size="34" rounded="lg"><v-icon icon="mdi-lan-connect" /></v-avatar>
+            <v-avatar class="drawer-mark" size="38" rounded="lg"><v-icon icon="mdi-cube-outline" /></v-avatar>
             <div class="font-weight-black brand-name">Préstamo de equipos</div>
           </div>
           <div class="text-overline text-medium-emphasis">PLATAFORMA UNIVERSITARIA</div>
           <div class="text-h6 font-weight-bold">{{ isSuperAdmin ? 'Superadministración' : isStaff ? 'Control de materiales' : 'Gestión simple' }}</div>
           <div class="text-caption">{{ isSuperAdmin ? 'Gestiona accesos del personal' : isStaff ? 'Recepción y resguardo' : 'Equipos para tu clase' }}</div>
         </div>
-        <v-list nav density="comfortable" color="primary">
+        <div class="drawer-section-label">MENÚ PRINCIPAL</div>
+        <v-list nav density="comfortable" color="primary" class="drawer-nav">
           <template v-for="item in nav" :key="item.title"><v-list-subheader v-if="item.heading" class="font-weight-bold text-caption">{{ item.title }}</v-list-subheader><v-list-item v-else :to="item.to" :prepend-icon="item.icon" :title="item.title" rounded="lg" /></template>
         </v-list>
       </v-navigation-drawer>
