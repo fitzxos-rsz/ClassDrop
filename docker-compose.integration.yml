@@ -12,7 +12,10 @@ services:
       interval: 2s
       timeout: 2s
       retries: 20
-    tmpfs: [/var/lib/postgresql/data]
+    # La base de datos usada en la demostración debe sobrevivir a reinicios de Docker.
+    # Para reiniciar por completo las pruebas se puede ejecutar explícitamente `docker compose down -v`.
+    volumes:
+      - integration_postgres_data:/var/lib/postgresql/data
 
   redis:
     image: redis:7-alpine
@@ -89,3 +92,6 @@ services:
       interval: 3s
       timeout: 2s
       retries: 20
+
+volumes:
+  integration_postgres_data:
