@@ -81,6 +81,11 @@ func (h *UsuarioHandler) Update(c fiber.Ctx) error {
 		return domain.NewForbiddenError("Solo puede gestionar docentes y secretarías")
 	}
 	if e = h.repo.UpdateUser(c.Context(), id, x.Nombre, x.Usuario, x.Email); e != nil {
+		if e = service.UserConflictError(e); e != nil {
+			if _, ok := e.(*domain.AppError); ok {
+				return e
+			}
+		}
 		return domain.NewInternalError(e)
 	}
 	return c.SendStatus(204)

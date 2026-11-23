@@ -4,8 +4,10 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 	"plataformaweb/backend/domain"
 	"strings"
 )
@@ -48,7 +50,7 @@ func (s *AdminService) CreateUser(ctx context.Context, n, u, e, password string)
 		return uuid.Nil, "", er
 	}
 	id, er := s.repo.CreateUser(ctx, strings.TrimSpace(n), u, strings.ToLower(strings.TrimSpace(e)), h)
-	return id, "", er
+	return id, "", UserConflictError(er)
 }
 func (s *AdminService) SetActive(ctx context.Context, actor, target uuid.UUID, active bool) error {
 	if !active && actor == target {
@@ -91,3 +93,18 @@ func (s *AdminService) SetRole(ctx context.Context, id uuid.UUID, name string, p
 }
 
 var _ = fmt.Sprint
+
+// UserConflictError traduce las restricciones únicas de PostgreSQL a mensajes seguros para la interfaz.
+func UserConflictError(err error) error {
+	if err == nil {
+		return nil
+	}
+	var databaseError *pgconn.PgError
+	if !errors.As(err, &databaseError) || databaseError.Code != "23505" {
+		return err
+	}
+	if databaseError.ConstraintName == "idx_usuarios_usuario_ci" {
+		return domain.NewConflictError("El usuario ya está registrado")
+	}
+	return domain.NewConflictError("El correo de contacto ya está registrado")
+}

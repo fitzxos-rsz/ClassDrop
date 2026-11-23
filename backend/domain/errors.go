@@ -31,6 +31,14 @@ func NewBadRequestError(message string, details any) *AppError {
 	}
 }
 
+func NewConflictError(message string) *AppError {
+	return &AppError{
+		HTTPStatus: http.StatusConflict,
+		Code:       "CONFLICT",
+		Message:    message,
+	}
+}
+
 func NewNotFoundError(message string) *AppError {
 	return &AppError{
 		HTTPStatus: http.StatusNotFound,

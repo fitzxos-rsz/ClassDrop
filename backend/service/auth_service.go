@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"strings"
+	"unicode"
 
 	"github.com/google/uuid"
 	"golang.org/x/crypto/argon2"
@@ -58,8 +59,22 @@ func (s *AuthService) ChangePassword(ctx context.Context, id uuid.UUID, password
 	return s.users.UpdatePassword(ctx, id, hash)
 }
 func validatePassword(password string) error {
-	if len([]rune(password)) < 12 || len([]rune(password)) > 128 {
-		return domain.NewBadRequestError("La contraseña debe tener entre 12 y 128 caracteres", nil)
+	if len([]rune(password)) < 8 || len([]rune(password)) > 128 {
+		return domain.NewBadRequestError("La contraseña debe tener entre 8 y 128 caracteres", nil)
+	}
+	var upper, digit, special bool
+	for _, character := range password {
+		switch {
+		case unicode.IsUpper(character):
+			upper = true
+		case unicode.IsDigit(character):
+			digit = true
+		case unicode.IsPunct(character) || unicode.IsSymbol(character):
+			special = true
+		}
+	}
+	if !upper || !digit || !special {
+		return domain.NewBadRequestError("La contraseña debe incluir una mayúscula, un número y un carácter especial", nil)
 	}
 	common := map[string]struct{}{"password": {}, "password123": {}, "123456789": {}, "qwertyuiop": {}, "adminadmin": {}, "cambiarestateclave": {}}
 	if _, found := common[strings.ToLower(strings.ReplaceAll(password, " ", ""))]; found {
