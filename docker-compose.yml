@@ -1,14 +1,13 @@
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: plataforma_postgres
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${DB_USER:-plataforma_app}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-plataforma_secure_pw}
       POSTGRES_DB: ${DB_NAME:-plataforma_db}
     ports:
-      - "${DB_PORT:-5432}:5432"
+      - "${DEV_POSTGRES_HOST_PORT:-5433}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -22,11 +21,10 @@ services:
 
   redis:
     image: redis:7-alpine
-    container_name: plataforma_redis
     restart: unless-stopped
     command: ["redis-server", "--appendonly", "yes"]
     ports:
-      - "${REDIS_HOST_PORT:-6380}:6379"
+      - "${DEV_REDIS_HOST_PORT:-6381}:6379"
     volumes:
       - redis_data:/data
     healthcheck:
@@ -38,21 +36,50 @@ services:
     networks:
       - plataforma_net
 
+  # Se ejecuta una vez antes de la API. No permanece consumiendo recursos.
+  migrate:
+    image: classdrop-backend:dev
+    command: ["/app/migrate"]
+    restart: "no"
+    env_file:
+      - .env
+    environment:
+      APP_PORT: "8080"
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_SSLMODE: disable
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - plataforma_net
+
   app:
     build:
       context: .
       dockerfile: backend/Dockerfile
-    container_name: plataforma_api
+    image: classdrop-backend:dev
     restart: unless-stopped
     env_file:
       - .env
+    environment:
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_SSLMODE: disable
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      SESSION_COOKIE_SECURE: "false"
     ports:
-      - "${APP_PORT:-8080}:8080"
+      - "${DEV_APP_HOST_PORT:-8080}:8080"
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8080/api/v1/health"]
       interval: 10s
@@ -68,4 +95,3 @@ volumes:
 
 networks:
   plataforma_net:
-    name: plataforma_network

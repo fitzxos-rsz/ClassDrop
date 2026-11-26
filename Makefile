@@ -1,4 +1,4 @@
-.PHONY: build run test integration-test integration-http integration-up integration-down vet openapi-lint prod-config backup docker-up docker-down docker-logs health clean
+.PHONY: build run test integration-test integration-http integration-up integration-down vet openapi-lint prod-config backup docker-up docker-down docker-logs frontend-dev health clean
 
 APP_NAME=plataforma-web
 BIN_DIR=bin
@@ -51,6 +51,9 @@ docker-down:
 
 docker-logs:
 	@docker compose logs -f
+
+frontend-dev:
+	@yarn --cwd frontend dev
 
 health:
 	@echo "Verificando endpoint de salud..."
