@@ -135,14 +135,14 @@ func TestLoanLifecyclePersistence(t *testing.T) {
 		_, _ = pg.Pool.Exec(ctx, `DELETE FROM ubicaciones WHERE id=$1`, loc)
 		_, _ = pg.Pool.Exec(ctx, `DELETE FROM usuarios WHERE id=$1`, user)
 	})
-	if err = pg.Pool.QueryRow(ctx, `INSERT INTO prestamos(equipo_id,profesor_id,salida)VALUES($1,$2,now()) RETURNING id`, eq, user).Scan(&loan); err != nil {
+	if err = pg.Pool.QueryRow(ctx, `INSERT INTO prestamos(equipo_id,profesor_id,salida,fin)VALUES($1,$2,now(),now()+interval '1 hour') RETURNING id`, eq, user).Scan(&loan); err != nil {
 		t.Fatal(err)
 	}
 	if _, err = pg.Pool.Exec(ctx, `UPDATE equipos SET estado='en_uso' WHERE id=$1`, eq); err != nil {
 		t.Fatal(err)
 	}
 	// A second active loan is rejected by the partial unique index.
-	if _, err = pg.Pool.Exec(ctx, `INSERT INTO prestamos(equipo_id,profesor_id,salida)VALUES($1,$2,now())`, eq, user); err == nil {
+	if _, err = pg.Pool.Exec(ctx, `INSERT INTO prestamos(equipo_id,profesor_id,salida,fin)VALUES($1,$2,now(),now()+interval '1 hour')`, eq, user); err == nil {
 		t.Fatal("expected unique active-loan rejection")
 	}
 	if _, err = pg.Pool.Exec(ctx, `UPDATE prestamos SET estado='devuelto',confirmacion_profesor=true,confirmacion_admin=true,devolucion=now() WHERE id=$1`, loan); err != nil {

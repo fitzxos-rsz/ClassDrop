@@ -9,7 +9,7 @@ func TestValidatePasswordPolicy(t *testing.T) {
 		valid    bool
 	}{
 		{name: "cumple la política", password: "Acceso#2026", valid: true},
-		{name: "demasiado corta", password: "A1!corta", valid: false},
+		{name: "demasiado corta", password: "A1!cort", valid: false},
 		{name: "sin mayúscula", password: "acceso#2026", valid: false},
 		{name: "sin número", password: "Acceso#clave", valid: false},
 		{name: "sin carácter especial", password: "Acceso2026", valid: false},

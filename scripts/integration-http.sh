@@ -23,9 +23,9 @@ post_json() {
   run_app "curl -fsS -b $1 -H 'Content-Type: application/json' -H 'X-CSRF-Token: $2' --data '$3' $4"
 }
 
-admin_login='{"email":"admin.integration@test.local","password":"Admin-test-2026"}'
-professor_login='{"email":"profesor.integration@test.local","password":"Professor-test-2026"}'
-second_professor_login='{"email":"profesor2.integration@test.local","password":"Professor2-test-2026"}'
+admin_login='{"usuario":"secretaria","password":"Admin-test-2026"}'
+professor_login='{"usuario":"profesor","password":"Professor-test-2026"}'
+second_professor_login='{"usuario":"profesor2","password":"Professor2-test-2026"}'
 admin_cookie=/tmp/integration-admin.cookies
 professor_cookie=/tmp/integration-professor.cookies
 second_professor_cookie=/tmp/integration-professor2.cookies
@@ -46,9 +46,9 @@ professor_csrf="$login_csrf"
 login "$second_professor_cookie" "$second_professor_login"
 second_professor_csrf="$login_csrf"
 
-run_app "curl -fsS -b $admin_cookie $api/auth/me" | grep -q 'admin.integration@test.local'
-run_app "curl -fsS -b $professor_cookie $api/auth/me" | grep -q 'profesor.integration@test.local'
-run_app "curl -fsS -b $second_professor_cookie $api/auth/me" | grep -q 'profesor2.integration@test.local'
+run_app "curl -fsS -b $admin_cookie $api/auth/me" | grep -q '"usuario":"secretaria"'
+run_app "curl -fsS -b $professor_cookie $api/auth/me" | grep -q '"usuario":"profesor"'
+run_app "curl -fsS -b $second_professor_cookie $api/auth/me" | grep -q '"usuario":"profesor2"'
 
 locations="$(run_app "curl -fsS -b $admin_cookie $api/ubicaciones/")"
 location_id="$(json_value "$locations" id)"
@@ -101,7 +101,9 @@ run_app "curl -fsS -o /dev/null -w '%{http_code}' -b $admin_cookie -H 'X-CSRF-To
 forced_scan="$(post_json "$professor_cookie" "$professor_csrf" "{\"codigo\":\"$forced_code\",\"fin\":\"$end\"}" "$api/prestamos/escanear")"
 forced_loan_id="$(json_value "$forced_scan" id)"
 [ -n "$forced_loan_id" ]
-run_app "curl -fsS -o /dev/null -w '%{http_code}' -b $admin_cookie -H 'Content-Type: application/json' -H 'X-CSRF-Token: $admin_csrf' --data '{\"motivo\":\"Cierre forzado de integración\"}' -X POST $api/prestamos/$forced_loan_id/cierre-forzado" | grep -qx 204
+# Un cierre forzado solo es válido después de la hora límite más la gracia.
+run_app "curl -sS -o /tmp/integration-forced.json -w '%{http_code}' -b $admin_cookie -H 'Content-Type: application/json' -H 'X-CSRF-Token: $admin_csrf' --data '{\"motivo\":\"Cierre forzado de integración\"}' -X POST $api/prestamos/$forced_loan_id/cierre-forzado" | grep -qx 409
+run_app "grep -q 'CONFLICT' /tmp/integration-forced.json"
 
 run_app "curl -fsS -o /dev/null -w '%{http_code}' -b $professor_cookie -H 'X-CSRF-Token: $professor_csrf' -X DELETE $api/reservas/$reservation_id" | grep -qx 204
 reservation_id=''
