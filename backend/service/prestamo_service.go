@@ -1,0 +1,215 @@
+package service
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"plataformaweb/backend/domain"
+	"plataformaweb/backend/repository"
+)
+
+type PrestamoService struct {
+	repo      *repository.PrestamoRepository
+	graciaMin int
+}
+
+type EscanearPrestamoInput struct {
+	Codigo     string
+	Fin        time.Time
+	ProfesorID uuid.UUID
+}
+
+func NewPrestamoService(repo *repository.PrestamoRepository, graciaMin int) *PrestamoService {
+	return &PrestamoService{repo: repo, graciaMin: graciaMin}
+}
+
+func (s *PrestamoService) Escanear(ctx context.Context, in EscanearPrestamoInput) (uuid.UUID, error) {
+	var id uuid.UUID
+	err := s.repo.WithTx(ctx, func(tx pgx.Tx) error {
+		u, fijo, err := s.repo.LockUnidadPorCodigo(ctx, tx, strings.ToUpper(strings.TrimSpace(in.Codigo)))
+		if err != nil {
+			return prestamoError(err, "Equipo no encontrado")
+		}
+		if fijo {
+			return domain.NewConflictError("Los equipos fijos de aula no se prestan")
+		}
+		existing, err := s.repo.FindActiveByUnitAndProfessor(ctx, tx, u, in.ProfesorID)
+		if err == nil {
+			id = existing
+			return nil
+		}
+		if !errors.Is(err, pgx.ErrNoRows) {
+			return prestamoError(err, "")
+		}
+		if u.Estado != domain.EstadoDisponible {
+			return domain.NewConflictError("Equipo no disponible")
+		}
+		reservas, err := s.repo.LockReservasVigentes(ctx, tx, u)
+		if err != nil {
+			return prestamoError(err, "")
+		}
+		var reservaID *uuid.UUID
+		for _, reserva := range reservas {
+			if reserva.ProfesorID != in.ProfesorID {
+				return domain.NewConflictError("El equipo está reservado para otro profesor")
+			}
+			if reservaID == nil {
+				x := reserva.ID
+				reservaID = &x
+			}
+		}
+		if err := domain.ValidarTransicion(u.Estado, domain.EstadoEnUso); err != nil {
+			return domain.NewBadRequestError("Transición de equipo inválida", nil)
+		}
+		id, err = s.repo.Create(ctx, tx, reservaID, u, in.ProfesorID, in.Fin.UTC())
+		if err != nil {
+			return prestamoError(err, "")
+		}
+		if err := s.repo.UpdateUnidad(ctx, tx, u, domain.EstadoEnUso, nil); err != nil {
+			return prestamoError(err, "")
+		}
+		return prestamoError(RegistrarMovimiento(ctx, tx, MovimientoInput{EquipoID: u.EquipoID, UsuarioID: in.ProfesorID, Accion: domain.MovimientoPrestamoIniciado, EstadoAnterior: string(u.Estado), EstadoNuevo: string(domain.EstadoEnUso)}), "")
+	})
+	return id, err
+}
+
+func (s *PrestamoService) CambiarUbicacion(ctx context.Context, id, ubicacionID, usuarioID uuid.UUID) error {
+	return s.repo.WithTx(ctx, func(tx pgx.Tx) error {
+		p, err := s.repo.LockActivo(ctx, tx, id)
+		if err != nil {
+			return prestamoError(err, "Préstamo activo no encontrado")
+		}
+		if p.ProfesorID != usuarioID {
+			return domain.NewForbiddenError("No puede modificar este préstamo")
+		}
+		exists, err := s.repo.UbicacionExiste(ctx, tx, ubicacionID)
+		if err != nil {
+			return prestamoError(err, "")
+		}
+		if !exists {
+			return domain.NewNotFoundError("Ubicación no encontrada")
+		}
+		u, err := s.repo.LockUnidad(ctx, tx, p.EquipoID, p.KitID)
+		if err != nil {
+			return prestamoError(err, "Equipo no encontrado")
+		}
+		if err := s.repo.UpdateUnidad(ctx, tx, u, u.Estado, &ubicacionID); err != nil {
+			return prestamoError(err, "")
+		}
+		return prestamoError(RegistrarMovimiento(ctx, tx, MovimientoInput{EquipoID: p.EquipoID, UsuarioID: usuarioID, Accion: domain.MovimientoUbicacionActualizada, UbicacionNuevaID: &ubicacionID}), "")
+	})
+}
+
+func (s *PrestamoService) SolicitarDevolucion(ctx context.Context, id, profesorID uuid.UUID) error {
+	return s.repo.WithTx(ctx, func(tx pgx.Tx) error {
+		p, err := s.repo.LockActivo(ctx, tx, id)
+		if err != nil {
+			return prestamoError(err, "Préstamo activo no encontrado")
+		}
+		if p.ProfesorID != profesorID {
+			return domain.NewForbiddenError("No puede devolver este préstamo")
+		}
+		if p.ConfirmacionProfesor {
+			return domain.NewConflictError("La devolución ya fue confirmada por el profesor")
+		}
+		u, err := s.repo.LockUnidad(ctx, tx, p.EquipoID, p.KitID)
+		if err != nil {
+			return prestamoError(err, "Equipo no encontrado")
+		}
+		if err := domain.ValidarTransicion(u.Estado, domain.EstadoPendienteConfirmacion); err != nil {
+			return domain.NewBadRequestError("Transición de equipo inválida", nil)
+		}
+		if err := s.repo.ConfirmarProfesor(ctx, tx, id); err != nil {
+			return prestamoError(err, "")
+		}
+		if err := s.repo.UpdateUnidad(ctx, tx, u, domain.EstadoPendienteConfirmacion, nil); err != nil {
+			return prestamoError(err, "")
+		}
+		return prestamoError(RegistrarMovimiento(ctx, tx, MovimientoInput{EquipoID: p.EquipoID, UsuarioID: profesorID, Accion: domain.MovimientoDevolucionMarcada, EstadoAnterior: string(u.Estado), EstadoNuevo: string(domain.EstadoPendienteConfirmacion)}), "")
+	})
+}
+
+func (s *PrestamoService) ConfirmarDevolucion(ctx context.Context, id, administrativoID uuid.UUID) error {
+	return s.repo.WithTx(ctx, func(tx pgx.Tx) error {
+		p, err := s.repo.LockActivo(ctx, tx, id)
+		if err != nil {
+			return prestamoError(err, "Préstamo activo no encontrado")
+		}
+		if p.ConfirmacionAdmin {
+			return domain.NewConflictError("La devolución ya fue confirmada por el administrativo")
+		}
+		u, err := s.repo.LockUnidad(ctx, tx, p.EquipoID, p.KitID)
+		if err != nil {
+			return prestamoError(err, "Equipo no encontrado")
+		}
+		nextState, loanState := domain.EstadoPendienteConfirmacion, "activo"
+		if p.ConfirmacionProfesor {
+			nextState, loanState = domain.EstadoDisponible, "devuelto"
+		}
+		if err := domain.ValidarTransicion(u.Estado, nextState); err != nil {
+			return domain.NewBadRequestError("Transición de equipo inválida", nil)
+		}
+		if err := s.repo.ConfirmarAdmin(ctx, tx, id, loanState); err != nil {
+			return prestamoError(err, "")
+		}
+		if err := s.repo.UpdateUnidad(ctx, tx, u, nextState, nil); err != nil {
+			return prestamoError(err, "")
+		}
+		return prestamoError(RegistrarMovimiento(ctx, tx, MovimientoInput{EquipoID: p.EquipoID, UsuarioID: administrativoID, Accion: domain.MovimientoDevolucionConfirmada, EstadoAnterior: string(u.Estado), EstadoNuevo: string(nextState)}), "")
+	})
+}
+
+func (s *PrestamoService) CierreForzado(ctx context.Context, id, administrativoID uuid.UUID, motivo string) error {
+	return s.repo.WithTx(ctx, func(tx pgx.Tx) error {
+		p, err := s.repo.LockActivo(ctx, tx, id)
+		if err != nil {
+			return prestamoError(err, "Préstamo activo no encontrado")
+		}
+		if !time.Now().After(p.Fin.Add(time.Duration(s.graciaMin) * time.Minute)) {
+			return domain.NewConflictError("El préstamo aún no está vencido")
+		}
+		u, err := s.repo.LockUnidad(ctx, tx, p.EquipoID, p.KitID)
+		if err != nil {
+			return prestamoError(err, "Equipo no encontrado")
+		}
+		if err := domain.ValidarCierreForzado(u.Estado, domain.EstadoDisponible); err != nil {
+			return domain.NewBadRequestError("Transición de equipo inválida", nil)
+		}
+		if err := s.repo.CerrarForzado(ctx, tx, id, motivo); err != nil {
+			return prestamoError(err, "")
+		}
+		if err := s.repo.UpdateUnidad(ctx, tx, u, domain.EstadoDisponible, nil); err != nil {
+			return prestamoError(err, "")
+		}
+		return prestamoError(RegistrarMovimiento(ctx, tx, MovimientoInput{EquipoID: p.EquipoID, UsuarioID: administrativoID, Accion: domain.MovimientoCierreForzado, EstadoAnterior: string(u.Estado), EstadoNuevo: string(domain.EstadoDisponible), Nota: motivo}), "")
+	})
+}
+
+// prestamoError evita que fallas previstas de PostgreSQL se filtren como 500.
+func prestamoError(err error, notFound string) error {
+	if err == nil {
+		return nil
+	}
+	var appErr *domain.AppError
+	if errors.As(err, &appErr) {
+		return err
+	}
+	if errors.Is(err, pgx.ErrNoRows) && notFound != "" {
+		return domain.NewNotFoundError(notFound)
+	}
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) {
+		switch pgErr.Code {
+		case "23505", "23P01":
+			return domain.NewConflictError("La operación entra en conflicto con el estado actual")
+		case "23503", "23514", "22P02":
+			return domain.NewBadRequestError("Datos o transición inválidos", nil)
+		}
+	}
+	return err
+}

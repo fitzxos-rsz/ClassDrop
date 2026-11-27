@@ -25,3 +25,12 @@ func ValidarTransicion(a, b EstadoEquipo) error {
 	}
 	return nil
 }
+
+// ValidarCierreForzado modela la única excepción administrativa: un préstamo
+// vencido puede liberarse desde en_uso sin pasar por una devolución ordinaria.
+func ValidarCierreForzado(a, b EstadoEquipo) error {
+	if a == EstadoEnUso && b == EstadoDisponible {
+		return nil
+	}
+	return ValidarTransicion(a, b)
+}

@@ -88,7 +88,16 @@ func SetupRoutes(app *fiber.App, s *session.Store) {
 	reservas.Delete("/:id", middleware.CSRF, reservaHandler.Cancel)
 	equipos.Get("/:id/disponibilidad", reservaHandler.Disponibilidad)
 	prestamos := api.Group("/prestamos", middleware.Validate)
-	prestamoHandler := handler.NewPrestamoHandler()
+	gracia := 15
+	if config.Env != nil {
+		gracia = config.Env.App.VencimientoGraciaMin
+	}
+	var prestamoService *service.PrestamoService
+	if database.DB != nil {
+		prestamoRepo := repository.NewPrestamoRepository(database.DB.Pool)
+		prestamoService = service.NewPrestamoService(prestamoRepo, gracia)
+	}
+	prestamoHandler := handler.NewPrestamoHandler(prestamoService)
 	prestamos.Post("/escanear", middleware.CSRF, prestamoHandler.Escanear)
 	prestamos.Patch("/:id/ubicacion", middleware.CSRF, prestamoHandler.Ubicacion)
 	prestamos.Post("/:id/devolver", middleware.CSRF, prestamoHandler.Devolver)
