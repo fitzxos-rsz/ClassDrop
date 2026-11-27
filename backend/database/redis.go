@@ -17,6 +17,10 @@ type Pinger interface {
 // Redis es la instancia global para health checks
 var Redis Pinger
 
+// RedisPubSub comparte la conexión de Redis ya configurada para eventos
+// efímeros. Las operaciones críticas no dependen de este canal.
+var RedisPubSub redis.UniversalClient
+
 type RedisClient struct {
 	RDB *redis.Client
 }

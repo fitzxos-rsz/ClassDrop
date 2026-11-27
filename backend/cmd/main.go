@@ -42,10 +42,11 @@ func main() {
 		Reset:    false,
 	})
 
-	// Conectar pinger de Redis para health checks
+	// Reutilizar la misma conexión para health checks y eventos SSE.
 	database.Redis = &database.StoragePinger{
 		GetClient: redisStorage.Conn,
 	}
+	database.RedisPubSub = redisStorage.Conn()
 
 	// Store de sesiones con IdleTimeout y AbsoluteTimeout desde variables de entorno
 	store := session.NewStore(session.Config{
@@ -86,7 +87,10 @@ func main() {
 	app.Use(middleware.RequestLogger())
 
 	// Compresión de respuestas
-	app.Use(compress.New())
+	app.Use(compress.New(compress.Config{Next: func(c fiber.Ctx) bool {
+		// La compresión puede bufferizar Server-Sent Events y retrasar los avisos.
+		return c.Path() == "/api/v1/notificaciones/secretaria"
+	}}))
 
 	// ETag para optimización de caché
 	app.Use(etag.New())

@@ -95,7 +95,7 @@ func SetupRoutes(app *fiber.App, s *session.Store) {
 	var prestamoService *service.PrestamoService
 	if database.DB != nil {
 		prestamoRepo := repository.NewPrestamoRepository(database.DB.Pool)
-		prestamoService = service.NewPrestamoService(prestamoRepo, gracia)
+		prestamoService = service.NewPrestamoService(prestamoRepo, gracia, service.NewNotificadorSecretaria(database.RedisPubSub))
 	}
 	prestamoHandler := handler.NewPrestamoHandler(prestamoService)
 	prestamos.Get("/mios", prestamoHandler.Mios)
@@ -110,6 +110,8 @@ func SetupRoutes(app *fiber.App, s *session.Store) {
 	pendientes := handler.NewPendienteHandler()
 	api.Get("/pendientes", middleware.Validate, middleware.RequirePermission("ver_pendientes"), pendientes.List)
 	api.Get("/pendientes/resumen", middleware.Validate, middleware.RequirePermission("ver_pendientes"), pendientes.Summary)
+	notificaciones := handler.NewNotificacionHandler(service.NewNotificadorSecretaria(database.RedisPubSub))
+	api.Get("/notificaciones/secretaria", middleware.Validate, middleware.RequirePermission("ver_pendientes"), notificaciones.Secretaria)
 
 	// Estructura preparada para futuros grupos por recurso (Prompt 3+):
 	//

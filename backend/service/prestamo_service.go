@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -14,8 +15,9 @@ import (
 )
 
 type PrestamoService struct {
-	repo      *repository.PrestamoRepository
-	graciaMin int
+	repo           *repository.PrestamoRepository
+	graciaMin      int
+	notificaciones *NotificadorSecretaria
 }
 
 type EscanearPrestamoInput struct {
@@ -24,8 +26,16 @@ type EscanearPrestamoInput struct {
 	ProfesorID uuid.UUID
 }
 
-func NewPrestamoService(repo *repository.PrestamoRepository, graciaMin int) *PrestamoService {
-	return &PrestamoService{repo: repo, graciaMin: graciaMin}
+func NewPrestamoService(repo *repository.PrestamoRepository, graciaMin int, notificaciones *NotificadorSecretaria) *PrestamoService {
+	return &PrestamoService{repo: repo, graciaMin: graciaMin, notificaciones: notificaciones}
+}
+
+func (s *PrestamoService) notificarSecretaria(tipo string) {
+	if s.notificaciones == nil {
+		return
+	}
+	s.notificaciones.Publicar(tipo)
+	slog.Info("staff_notification_published", slog.String("event", tipo))
 }
 
 func (s *PrestamoService) Get(ctx context.Context, id, usuarioID uuid.UUID, administrativo bool) (repository.PrestamoDetalle, error) {
@@ -53,6 +63,7 @@ func (s *PrestamoService) Historial(ctx context.Context, id, usuarioID uuid.UUID
 
 func (s *PrestamoService) Escanear(ctx context.Context, in EscanearPrestamoInput) (uuid.UUID, error) {
 	var id uuid.UUID
+	var creado bool
 	err := s.repo.WithTx(ctx, func(tx pgx.Tx) error {
 		u, fijo, err := s.repo.LockUnidadPorCodigo(ctx, tx, strings.ToUpper(strings.TrimSpace(in.Codigo)))
 		if err != nil {
@@ -93,16 +104,20 @@ func (s *PrestamoService) Escanear(ctx context.Context, in EscanearPrestamoInput
 		if err != nil {
 			return prestamoError(err, "")
 		}
+		creado = true
 		if err := s.repo.UpdateUnidad(ctx, tx, u, domain.EstadoEnUso, nil); err != nil {
 			return prestamoError(err, "")
 		}
 		return prestamoError(RegistrarMovimiento(ctx, tx, MovimientoInput{PrestamoID: &id, EquipoID: u.EquipoID, UsuarioID: in.ProfesorID, Accion: domain.MovimientoPrestamoIniciado, EstadoAnterior: string(u.Estado), EstadoNuevo: string(domain.EstadoEnUso)}), "")
 	})
+	if err == nil && creado {
+		s.notificarSecretaria("prestamo_iniciado")
+	}
 	return id, err
 }
 
 func (s *PrestamoService) CambiarUbicacion(ctx context.Context, id, ubicacionID, usuarioID uuid.UUID) error {
-	return s.repo.WithTx(ctx, func(tx pgx.Tx) error {
+	err := s.repo.WithTx(ctx, func(tx pgx.Tx) error {
 		p, err := s.repo.LockActivo(ctx, tx, id)
 		if err != nil {
 			return prestamoError(err, "Préstamo activo no encontrado")
@@ -126,10 +141,14 @@ func (s *PrestamoService) CambiarUbicacion(ctx context.Context, id, ubicacionID,
 		}
 		return prestamoError(RegistrarMovimiento(ctx, tx, MovimientoInput{PrestamoID: &p.ID, EquipoID: p.EquipoID, UsuarioID: usuarioID, Accion: domain.MovimientoUbicacionActualizada, UbicacionNuevaID: &ubicacionID}), "")
 	})
+	if err == nil {
+		s.notificarSecretaria("ubicacion_actualizada")
+	}
+	return err
 }
 
 func (s *PrestamoService) SolicitarDevolucion(ctx context.Context, id, profesorID uuid.UUID) error {
-	return s.repo.WithTx(ctx, func(tx pgx.Tx) error {
+	err := s.repo.WithTx(ctx, func(tx pgx.Tx) error {
 		p, err := s.repo.LockActivo(ctx, tx, id)
 		if err != nil {
 			return prestamoError(err, "Préstamo activo no encontrado")
@@ -155,10 +174,14 @@ func (s *PrestamoService) SolicitarDevolucion(ctx context.Context, id, profesorI
 		}
 		return prestamoError(RegistrarMovimiento(ctx, tx, MovimientoInput{PrestamoID: &p.ID, EquipoID: p.EquipoID, UsuarioID: profesorID, Accion: domain.MovimientoDevolucionMarcada, EstadoAnterior: string(u.Estado), EstadoNuevo: string(domain.EstadoPendienteConfirmacion)}), "")
 	})
+	if err == nil {
+		s.notificarSecretaria("devolucion_solicitada")
+	}
+	return err
 }
 
 func (s *PrestamoService) ConfirmarDevolucion(ctx context.Context, id, administrativoID uuid.UUID) error {
-	return s.repo.WithTx(ctx, func(tx pgx.Tx) error {
+	err := s.repo.WithTx(ctx, func(tx pgx.Tx) error {
 		p, err := s.repo.LockActivo(ctx, tx, id)
 		if err != nil {
 			return prestamoError(err, "Préstamo activo no encontrado")
@@ -185,10 +208,14 @@ func (s *PrestamoService) ConfirmarDevolucion(ctx context.Context, id, administr
 		}
 		return prestamoError(RegistrarMovimiento(ctx, tx, MovimientoInput{PrestamoID: &p.ID, EquipoID: p.EquipoID, UsuarioID: administrativoID, Accion: domain.MovimientoDevolucionConfirmada, EstadoAnterior: string(u.Estado), EstadoNuevo: string(nextState)}), "")
 	})
+	if err == nil {
+		s.notificarSecretaria("devolucion_confirmada")
+	}
+	return err
 }
 
 func (s *PrestamoService) CierreForzado(ctx context.Context, id, administrativoID uuid.UUID, motivo string) error {
-	return s.repo.WithTx(ctx, func(tx pgx.Tx) error {
+	err := s.repo.WithTx(ctx, func(tx pgx.Tx) error {
 		p, err := s.repo.LockActivo(ctx, tx, id)
 		if err != nil {
 			return prestamoError(err, "Préstamo activo no encontrado")
@@ -211,6 +238,10 @@ func (s *PrestamoService) CierreForzado(ctx context.Context, id, administrativoI
 		}
 		return prestamoError(RegistrarMovimiento(ctx, tx, MovimientoInput{PrestamoID: &p.ID, EquipoID: p.EquipoID, UsuarioID: administrativoID, Accion: domain.MovimientoCierreForzado, EstadoAnterior: string(u.Estado), EstadoNuevo: string(domain.EstadoDisponible), Nota: motivo}), "")
 	})
+	if err == nil {
+		s.notificarSecretaria("cierre_forzado")
+	}
+	return err
 }
 
 // prestamoError evita que fallas previstas de PostgreSQL se filtren como 500.
