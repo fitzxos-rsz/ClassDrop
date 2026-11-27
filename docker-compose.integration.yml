@@ -83,6 +83,8 @@ services:
       FRONT_URL: http://localhost:5173
       # Da margen a reintentos de pruebas; producción conserva su límite configurado.
       MAX_ACTIVE_RESERVATIONS: "100"
+      LOGIN_RATE_LIMIT_MAX: "100"
+      APP_RATE_LIMIT_MAX: "1000"
     depends_on:
       postgres: {condition: service_healthy}
       redis: {condition: service_healthy}

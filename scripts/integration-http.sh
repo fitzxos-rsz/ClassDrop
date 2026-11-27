@@ -59,22 +59,47 @@ create_equipo() {
   json_value "$response" id
 }
 
-reservation_code="HTTP-R-$suffix"
-loan_code="HTTP-L-$suffix"
-forced_code="HTTP-F-$suffix"
-reservation_equipo="$(create_equipo "{\"codigo\":\"$reservation_code\",\"nombre\":\"Equipo reserva HTTP\",\"tipo\":\"proyector\",\"ubicacion_id\":\"$location_id\",\"fijo_de_aula\":false}")"
-loan_equipo="$(create_equipo "{\"codigo\":\"$loan_code\",\"nombre\":\"Equipo préstamo HTTP\",\"tipo\":\"proyector\",\"ubicacion_id\":\"$location_id\",\"fijo_de_aula\":false}")"
-forced_equipo="$(create_equipo "{\"codigo\":\"$forced_code\",\"nombre\":\"Equipo cierre forzado HTTP\",\"tipo\":\"proyector\",\"ubicacion_id\":\"$location_id\",\"fijo_de_aula\":false}")"
-[ -n "$reservation_equipo" ] && [ -n "$loan_equipo" ] && [ -n "$forced_equipo" ]
-
 start="$(date -u -d '+2 hours' '+%Y-%m-%dT%H:%M:%SZ')"
 end="$(date -u -d '+3 hours' '+%Y-%m-%dT%H:%M:%SZ')"
 overlap_start="$(date -u -d '+2 hours 30 minutes' '+%Y-%m-%dT%H:%M:%SZ')"
 overlap_end="$(date -u -d '+3 hours 30 minutes' '+%Y-%m-%dT%H:%M:%SZ')"
+
+reservation_code="HTTP-R-$suffix"
+loan_code="HTTP-L-$suffix"
+forced_code="HTTP-F-$suffix"
+fixed_code="HTTP-X-$suffix"
+foreign_code="HTTP-A-$suffix"
+kit_a_code="HTTP-KA-$suffix"
+kit_b_code="HTTP-KB-$suffix"
+reservation_equipo="$(create_equipo "{\"codigo\":\"$reservation_code\",\"nombre\":\"Equipo reserva HTTP\",\"tipo\":\"proyector\",\"ubicacion_id\":\"$location_id\",\"fijo_de_aula\":false}")"
+loan_equipo="$(create_equipo "{\"codigo\":\"$loan_code\",\"nombre\":\"Equipo préstamo HTTP\",\"tipo\":\"proyector\",\"ubicacion_id\":\"$location_id\",\"fijo_de_aula\":false}")"
+forced_equipo="$(create_equipo "{\"codigo\":\"$forced_code\",\"nombre\":\"Equipo cierre forzado HTTP\",\"tipo\":\"proyector\",\"ubicacion_id\":\"$location_id\",\"fijo_de_aula\":false}")"
+fixed_equipo="$(create_equipo "{\"codigo\":\"$fixed_code\",\"nombre\":\"Equipo fijo HTTP\",\"tipo\":\"proyector\",\"ubicacion_id\":\"$location_id\",\"fijo_de_aula\":true}")"
+foreign_equipo="$(create_equipo "{\"codigo\":\"$foreign_code\",\"nombre\":\"Equipo reserva ajena HTTP\",\"tipo\":\"proyector\",\"ubicacion_id\":\"$location_id\",\"fijo_de_aula\":false}")"
+kit_a="$(create_equipo "{\"codigo\":\"$kit_a_code\",\"nombre\":\"Kit A HTTP\",\"tipo\":\"proyector\",\"ubicacion_id\":\"$location_id\",\"fijo_de_aula\":false}")"
+kit_b="$(create_equipo "{\"codigo\":\"$kit_b_code\",\"nombre\":\"Kit B HTTP\",\"tipo\":\"cable\",\"ubicacion_id\":\"$location_id\",\"fijo_de_aula\":false}")"
+[ -n "$reservation_equipo" ] && [ -n "$loan_equipo" ] && [ -n "$forced_equipo" ] && [ -n "$fixed_equipo" ] && [ -n "$foreign_equipo" ] && [ -n "$kit_a" ] && [ -n "$kit_b" ]
+
+# Un fijo nunca puede prestarse, incluso por llamada directa a la API.
+run_app "curl -sS -o /dev/null -w '%{http_code}' -b $professor_cookie -H 'Content-Type: application/json' -H 'X-CSRF-Token: $professor_csrf' --data '{\"codigo\":\"$fixed_code\",\"fin\":\"$end\"}' $api/prestamos/escanear" | grep -qx 409
+
+# Un kit bloquea todos sus componentes ante intentos concurrentes.
+kit_id="$(post_json "$admin_cookie" "$admin_csrf" "{\"nombre\":\"Kit HTTP $suffix\",\"ubicacion_id\":\"$location_id\",\"componentes\":[\"$kit_a\",\"$kit_b\"]}" "$api/kits/")"
+kit_id="$(json_value "$kit_id" id)"; [ -n "$kit_id" ]
+kit_loan="$(post_json "$professor_cookie" "$professor_csrf" "{\"codigo\":\"$kit_a_code\",\"fin\":\"$end\"}" "$api/prestamos/escanear")"
+[ -n "$(json_value "$kit_loan" id)" ]
+run_app "curl -sS -o /dev/null -w '%{http_code}' -b $second_professor_cookie -H 'Content-Type: application/json' -H 'X-CSRF-Token: $second_professor_csrf' --data '{\"codigo\":\"$kit_b_code\",\"fin\":\"$end\"}' $api/prestamos/escanear" | grep -qx 409
+
 reservation_body="{\"recurso_id\":\"$reservation_equipo\",\"recurso_tipo\":\"equipo\",\"inicio\":\"$start\",\"fin\":\"$end\",\"tipo\":\"clase\",\"grupo\":\"HTTP-$suffix\"}"
 reservation="$(post_json "$professor_cookie" "$professor_csrf" "$reservation_body" "$api/reservas/")"
 reservation_id="$(json_value "$reservation" id)"
 [ -n "$reservation_id" ]
+
+# Reserva vigente de otro profesor bloquea el escaneo.
+foreign_reservation="$(post_json "$second_professor_cookie" "$second_professor_csrf" "{\"recurso_id\":\"$foreign_equipo\",\"recurso_tipo\":\"equipo\",\"inicio\":\"$start\",\"fin\":\"$end\",\"tipo\":\"clase\",\"grupo\":\"Ajena-$suffix\"}" "$api/reservas/")"
+foreign_reservation_id="$(json_value "$foreign_reservation" id)"; [ -n "$foreign_reservation_id" ]
+$compose exec -T postgres psql -U test_app -d plataforma_test -c "UPDATE reservas SET rango_horario=tsrange((now()-interval '1 minute')::timestamp,(now()+interval '1 hour')::timestamp,'[)') WHERE id='$foreign_reservation_id'" >/dev/null
+run_app "curl -sS -o /dev/null -w '%{http_code}' -b $professor_cookie -H 'Content-Type: application/json' -H 'X-CSRF-Token: $professor_csrf' --data '{\"codigo\":\"$foreign_code\",\"fin\":\"$end\"}' $api/prestamos/escanear" | grep -qx 409
 
 overlap_body="{\"recurso_id\":\"$reservation_equipo\",\"recurso_tipo\":\"equipo\",\"inicio\":\"$overlap_start\",\"fin\":\"$overlap_end\",\"tipo\":\"clase\",\"grupo\":\"HTTP-conflicto-$suffix\"}"
 conflict_status="$(run_app "curl -sS -o /tmp/integration-conflict.json -w '%{http_code}' -b $professor_cookie -H 'Content-Type: application/json' -H 'X-CSRF-Token: $professor_csrf' --data '$overlap_body' $api/reservas/")"
@@ -114,6 +139,14 @@ forced_loan_id="$(json_value "$forced_scan" id)"
 # Un cierre forzado solo es válido después de la hora límite más la gracia.
 run_app "curl -sS -o /tmp/integration-forced.json -w '%{http_code}' -b $admin_cookie -H 'Content-Type: application/json' -H 'X-CSRF-Token: $admin_csrf' --data '{\"motivo\":\"Cierre forzado de integración\"}' -X POST $api/prestamos/$forced_loan_id/cierre-forzado" | grep -qx 409
 run_app "grep -q 'CONFLICT' /tmp/integration-forced.json"
+# Vencido: al pasar fin+gracia sí permite el cierre forzado.
+$compose exec -T postgres psql -U test_app -d plataforma_test -c "UPDATE prestamos SET fin=now()-interval '16 minutes' WHERE id='$forced_loan_id'" >/dev/null
+run_app "curl -fsS -o /dev/null -w '%{http_code}' -b $admin_cookie -H 'Content-Type: application/json' -H 'X-CSRF-Token: $admin_csrf' --data '{\"motivo\":\"Cierre vencido de integración\"}' -X POST $api/prestamos/$forced_loan_id/cierre-forzado" | grep -qx 204
+
+# El trigger hace inmutable el historial, aun al intentar modificarlo en SQL.
+movement_id="$(run_app "curl -fsS -b $professor_cookie $api/prestamos/$loan_id/historial" | sed -n 's/.*\"id\":\"\([^"]*\)\".*/\1/p')"
+[ -n "$movement_id" ]
+if $compose exec -T postgres psql -U test_app -d plataforma_test -c "UPDATE movimientos SET nota='alterado' WHERE id='$movement_id'" >/dev/null 2>&1; then exit 1; fi
 
 run_app "curl -fsS -o /dev/null -w '%{http_code}' -b $professor_cookie -H 'X-CSRF-Token: $professor_csrf' -X DELETE $api/reservas/$reservation_id" | grep -qx 204
 reservation_id=''
