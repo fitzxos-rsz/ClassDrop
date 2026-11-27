@@ -37,7 +37,7 @@ func (h *InventarioHandler) UpdateEquipo(c fiber.Ctx) error {
 		if e := tx.QueryRow(c.Context(), `SELECT estado::text FROM equipos WHERE id=$1 FOR UPDATE`, id).Scan(&old); e != nil {
 			return e
 		}
-		if _, e := tx.Exec(c.Context(), `UPDATE equipos SET nombre=$2,tipo=$3,ubicacion_id=$4 WHERE id=$1`, id, x.Nombre, x.Tipo, x.UbicacionID); e != nil {
+		if _, e := tx.Exec(c.Context(), `UPDATE equipos SET nombre=$2,tipo=$3,ubicacion_id=$4,ubicacion_origen_id=$4 WHERE id=$1`, id, x.Nombre, x.Tipo, x.UbicacionID); e != nil {
 			return e
 		}
 		return service.RegistrarMovimiento(c.Context(), tx, service.MovimientoInput{EquipoID: id, UsuarioID: a.ID, Accion: domain.MovimientoEdicion, EstadoAnterior: old, EstadoNuevo: old, Nota: "Edición de inventario"})
@@ -90,11 +90,11 @@ func (h *InventarioHandler) CreateKit(c fiber.Ctx) error {
 	}
 	e := database.WithTx(c.Context(), database.DB.Pool, func(tx pgx.Tx) error {
 		var kit uuid.UUID
-		if e := tx.QueryRow(c.Context(), `INSERT INTO kits(nombre,ubicacion_id)VALUES($1,$2) RETURNING id`, x.Nombre, x.UbicacionID).Scan(&kit); e != nil {
+		if e := tx.QueryRow(c.Context(), `INSERT INTO kits(nombre,ubicacion_id,ubicacion_origen_id)VALUES($1,$2,$2) RETURNING id`, x.Nombre, x.UbicacionID).Scan(&kit); e != nil {
 			return e
 		}
 		for _, id := range x.Componentes {
-			if _, e := tx.Exec(c.Context(), `UPDATE equipos SET kit_id=$2,ubicacion_id=$3 WHERE id=$1 AND fijo_de_aula=false`, id, kit, x.UbicacionID); e != nil {
+			if _, e := tx.Exec(c.Context(), `UPDATE equipos SET kit_id=$2,ubicacion_id=$3,ubicacion_origen_id=$3 WHERE id=$1 AND fijo_de_aula=false`, id, kit, x.UbicacionID); e != nil {
 				return e
 			}
 		}

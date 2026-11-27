@@ -136,10 +136,14 @@ func (s *PrestamoService) CambiarUbicacion(ctx context.Context, id, ubicacionID,
 		if err != nil {
 			return prestamoError(err, "Equipo no encontrado")
 		}
+		_, ubicacionAnterior, err := s.repo.UbicacionesUnidad(ctx, tx, u)
+		if err != nil {
+			return prestamoError(err, "")
+		}
 		if err := s.repo.UpdateUnidad(ctx, tx, u, u.Estado, &ubicacionID); err != nil {
 			return prestamoError(err, "")
 		}
-		return prestamoError(RegistrarMovimiento(ctx, tx, MovimientoInput{PrestamoID: &p.ID, EquipoID: p.EquipoID, UsuarioID: usuarioID, Accion: domain.MovimientoUbicacionActualizada, UbicacionNuevaID: &ubicacionID}), "")
+		return prestamoError(RegistrarMovimiento(ctx, tx, MovimientoInput{PrestamoID: &p.ID, EquipoID: p.EquipoID, UsuarioID: usuarioID, Accion: domain.MovimientoUbicacionActualizada, UbicacionAnteriorID: &ubicacionAnterior, UbicacionNuevaID: &ubicacionID}), "")
 	})
 	if err == nil {
 		s.notificarSecretaria("ubicacion_actualizada")
@@ -193,6 +197,10 @@ func (s *PrestamoService) ConfirmarDevolucion(ctx context.Context, id, administr
 		if err != nil {
 			return prestamoError(err, "Equipo no encontrado")
 		}
+		origen, actual, err := s.repo.UbicacionesUnidad(ctx, tx, u)
+		if err != nil {
+			return prestamoError(err, "")
+		}
 		nextState, loanState := domain.EstadoPendienteConfirmacion, "activo"
 		if p.ConfirmacionProfesor {
 			nextState, loanState = domain.EstadoDisponible, "devuelto"
@@ -203,10 +211,19 @@ func (s *PrestamoService) ConfirmarDevolucion(ctx context.Context, id, administr
 		if err := s.repo.ConfirmarAdmin(ctx, tx, id, loanState); err != nil {
 			return prestamoError(err, "")
 		}
-		if err := s.repo.UpdateUnidad(ctx, tx, u, nextState, nil); err != nil {
+		var ubicacionDestino *uuid.UUID
+		if loanState == "devuelto" {
+			ubicacionDestino = &origen
+		}
+		if err := s.repo.UpdateUnidad(ctx, tx, u, nextState, ubicacionDestino); err != nil {
 			return prestamoError(err, "")
 		}
-		return prestamoError(RegistrarMovimiento(ctx, tx, MovimientoInput{PrestamoID: &p.ID, EquipoID: p.EquipoID, UsuarioID: administrativoID, Accion: domain.MovimientoDevolucionConfirmada, EstadoAnterior: string(u.Estado), EstadoNuevo: string(nextState)}), "")
+		movimiento := MovimientoInput{PrestamoID: &p.ID, EquipoID: p.EquipoID, UsuarioID: administrativoID, Accion: domain.MovimientoDevolucionConfirmada, EstadoAnterior: string(u.Estado), EstadoNuevo: string(nextState)}
+		if loanState == "devuelto" {
+			movimiento.UbicacionAnteriorID = &actual
+			movimiento.UbicacionNuevaID = &origen
+		}
+		return prestamoError(RegistrarMovimiento(ctx, tx, movimiento), "")
 	})
 	if err == nil {
 		s.notificarSecretaria("devolucion_confirmada")
@@ -227,16 +244,20 @@ func (s *PrestamoService) CierreForzado(ctx context.Context, id, administrativoI
 		if err != nil {
 			return prestamoError(err, "Equipo no encontrado")
 		}
+		origen, actual, err := s.repo.UbicacionesUnidad(ctx, tx, u)
+		if err != nil {
+			return prestamoError(err, "")
+		}
 		if err := domain.ValidarCierreForzado(u.Estado, domain.EstadoDisponible); err != nil {
 			return domain.NewBadRequestError("Transición de equipo inválida", nil)
 		}
 		if err := s.repo.CerrarForzado(ctx, tx, id, motivo); err != nil {
 			return prestamoError(err, "")
 		}
-		if err := s.repo.UpdateUnidad(ctx, tx, u, domain.EstadoDisponible, nil); err != nil {
+		if err := s.repo.UpdateUnidad(ctx, tx, u, domain.EstadoDisponible, &origen); err != nil {
 			return prestamoError(err, "")
 		}
-		return prestamoError(RegistrarMovimiento(ctx, tx, MovimientoInput{PrestamoID: &p.ID, EquipoID: p.EquipoID, UsuarioID: administrativoID, Accion: domain.MovimientoCierreForzado, EstadoAnterior: string(u.Estado), EstadoNuevo: string(domain.EstadoDisponible), Nota: motivo}), "")
+		return prestamoError(RegistrarMovimiento(ctx, tx, MovimientoInput{PrestamoID: &p.ID, EquipoID: p.EquipoID, UsuarioID: administrativoID, Accion: domain.MovimientoCierreForzado, EstadoAnterior: string(u.Estado), EstadoNuevo: string(domain.EstadoDisponible), UbicacionAnteriorID: &actual, UbicacionNuevaID: &origen, Nota: motivo}), "")
 	})
 	if err == nil {
 		s.notificarSecretaria("cierre_forzado")

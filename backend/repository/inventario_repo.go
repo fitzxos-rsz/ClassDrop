@@ -52,7 +52,7 @@ type Equipo struct {
 
 func (r *InventarioRepository) CreateEquipo(c context.Context, cod, n, t string, u uuid.UUID, f bool) (uuid.UUID, error) {
 	var id uuid.UUID
-	e := r.pool.QueryRow(c, `INSERT INTO equipos(codigo,codigo_qr,nombre,tipo,ubicacion_id,fijo_de_aula)VALUES($1,$1,$2,$3,$4,$5) RETURNING id`, cod, n, t, u, f).Scan(&id)
+	e := r.pool.QueryRow(c, `INSERT INTO equipos(codigo,codigo_qr,nombre,tipo,ubicacion_id,ubicacion_origen_id,fijo_de_aula)VALUES($1,$1,$2,$3,$4,$4,$5) RETURNING id`, cod, n, t, u, f).Scan(&id)
 	return id, e
 }
 func (r *InventarioRepository) Catalogo(c context.Context, t, estado, texto string, l, o int) ([]Equipo, error) {

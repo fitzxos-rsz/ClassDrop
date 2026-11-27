@@ -221,6 +221,17 @@ func (r *PrestamoRepository) UpdateUnidad(ctx context.Context, tx pgx.Tx, u doma
 	return err
 }
 
+// UbicacionesUnidad obtiene el origen permanente y la ubicación actual de la
+// unidad bloqueada. Para un kit ambas referencias pertenecen al kit completo.
+func (r *PrestamoRepository) UbicacionesUnidad(ctx context.Context, tx pgx.Tx, u domain.UnidadPrestamo) (origen, actual uuid.UUID, err error) {
+	if u.KitID != nil {
+		err = tx.QueryRow(ctx, `SELECT ubicacion_origen_id,ubicacion_id FROM kits WHERE id=$1`, *u.KitID).Scan(&origen, &actual)
+		return origen, actual, err
+	}
+	err = tx.QueryRow(ctx, `SELECT ubicacion_origen_id,ubicacion_id FROM equipos WHERE id=$1`, u.EquipoID).Scan(&origen, &actual)
+	return origen, actual, err
+}
+
 func (r *PrestamoRepository) ConfirmarProfesor(ctx context.Context, tx pgx.Tx, id uuid.UUID) error {
 	_, err := tx.Exec(ctx, `UPDATE prestamos SET confirmacion_profesor=true WHERE id=$1`, id)
 	return err
