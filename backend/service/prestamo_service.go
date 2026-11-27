@@ -28,6 +28,29 @@ func NewPrestamoService(repo *repository.PrestamoRepository, graciaMin int) *Pre
 	return &PrestamoService{repo: repo, graciaMin: graciaMin}
 }
 
+func (s *PrestamoService) Get(ctx context.Context, id, usuarioID uuid.UUID, administrativo bool) (repository.PrestamoDetalle, error) {
+	x, err := s.repo.Get(ctx, id)
+	if err != nil {
+		return x, prestamoError(err, "Préstamo no encontrado")
+	}
+	if !administrativo && x.ProfesorID != usuarioID {
+		return x, domain.NewForbiddenError("No puede consultar este préstamo")
+	}
+	return x, nil
+}
+func (s *PrestamoService) ListOwn(ctx context.Context, usuarioID uuid.UUID, limit, offset int) ([]repository.PrestamoDetalle, error) {
+	return s.repo.ListOwn(ctx, usuarioID, limit, offset)
+}
+func (s *PrestamoService) List(ctx context.Context, estado string, profesorID, equipoID *uuid.UUID, limit, offset int) ([]repository.PrestamoDetalle, error) {
+	return s.repo.List(ctx, estado, profesorID, equipoID, limit, offset)
+}
+func (s *PrestamoService) Historial(ctx context.Context, id, usuarioID uuid.UUID, administrativo bool) ([]repository.MovimientoPrestamo, error) {
+	if _, err := s.Get(ctx, id, usuarioID, administrativo); err != nil {
+		return nil, err
+	}
+	return s.repo.Movimientos(ctx, id)
+}
+
 func (s *PrestamoService) Escanear(ctx context.Context, in EscanearPrestamoInput) (uuid.UUID, error) {
 	var id uuid.UUID
 	err := s.repo.WithTx(ctx, func(tx pgx.Tx) error {
@@ -73,7 +96,7 @@ func (s *PrestamoService) Escanear(ctx context.Context, in EscanearPrestamoInput
 		if err := s.repo.UpdateUnidad(ctx, tx, u, domain.EstadoEnUso, nil); err != nil {
 			return prestamoError(err, "")
 		}
-		return prestamoError(RegistrarMovimiento(ctx, tx, MovimientoInput{EquipoID: u.EquipoID, UsuarioID: in.ProfesorID, Accion: domain.MovimientoPrestamoIniciado, EstadoAnterior: string(u.Estado), EstadoNuevo: string(domain.EstadoEnUso)}), "")
+		return prestamoError(RegistrarMovimiento(ctx, tx, MovimientoInput{PrestamoID: &id, EquipoID: u.EquipoID, UsuarioID: in.ProfesorID, Accion: domain.MovimientoPrestamoIniciado, EstadoAnterior: string(u.Estado), EstadoNuevo: string(domain.EstadoEnUso)}), "")
 	})
 	return id, err
 }
@@ -101,7 +124,7 @@ func (s *PrestamoService) CambiarUbicacion(ctx context.Context, id, ubicacionID,
 		if err := s.repo.UpdateUnidad(ctx, tx, u, u.Estado, &ubicacionID); err != nil {
 			return prestamoError(err, "")
 		}
-		return prestamoError(RegistrarMovimiento(ctx, tx, MovimientoInput{EquipoID: p.EquipoID, UsuarioID: usuarioID, Accion: domain.MovimientoUbicacionActualizada, UbicacionNuevaID: &ubicacionID}), "")
+		return prestamoError(RegistrarMovimiento(ctx, tx, MovimientoInput{PrestamoID: &p.ID, EquipoID: p.EquipoID, UsuarioID: usuarioID, Accion: domain.MovimientoUbicacionActualizada, UbicacionNuevaID: &ubicacionID}), "")
 	})
 }
 
@@ -130,7 +153,7 @@ func (s *PrestamoService) SolicitarDevolucion(ctx context.Context, id, profesorI
 		if err := s.repo.UpdateUnidad(ctx, tx, u, domain.EstadoPendienteConfirmacion, nil); err != nil {
 			return prestamoError(err, "")
 		}
-		return prestamoError(RegistrarMovimiento(ctx, tx, MovimientoInput{EquipoID: p.EquipoID, UsuarioID: profesorID, Accion: domain.MovimientoDevolucionMarcada, EstadoAnterior: string(u.Estado), EstadoNuevo: string(domain.EstadoPendienteConfirmacion)}), "")
+		return prestamoError(RegistrarMovimiento(ctx, tx, MovimientoInput{PrestamoID: &p.ID, EquipoID: p.EquipoID, UsuarioID: profesorID, Accion: domain.MovimientoDevolucionMarcada, EstadoAnterior: string(u.Estado), EstadoNuevo: string(domain.EstadoPendienteConfirmacion)}), "")
 	})
 }
 
@@ -160,7 +183,7 @@ func (s *PrestamoService) ConfirmarDevolucion(ctx context.Context, id, administr
 		if err := s.repo.UpdateUnidad(ctx, tx, u, nextState, nil); err != nil {
 			return prestamoError(err, "")
 		}
-		return prestamoError(RegistrarMovimiento(ctx, tx, MovimientoInput{EquipoID: p.EquipoID, UsuarioID: administrativoID, Accion: domain.MovimientoDevolucionConfirmada, EstadoAnterior: string(u.Estado), EstadoNuevo: string(nextState)}), "")
+		return prestamoError(RegistrarMovimiento(ctx, tx, MovimientoInput{PrestamoID: &p.ID, EquipoID: p.EquipoID, UsuarioID: administrativoID, Accion: domain.MovimientoDevolucionConfirmada, EstadoAnterior: string(u.Estado), EstadoNuevo: string(nextState)}), "")
 	})
 }
 
@@ -186,7 +209,7 @@ func (s *PrestamoService) CierreForzado(ctx context.Context, id, administrativoI
 		if err := s.repo.UpdateUnidad(ctx, tx, u, domain.EstadoDisponible, nil); err != nil {
 			return prestamoError(err, "")
 		}
-		return prestamoError(RegistrarMovimiento(ctx, tx, MovimientoInput{EquipoID: p.EquipoID, UsuarioID: administrativoID, Accion: domain.MovimientoCierreForzado, EstadoAnterior: string(u.Estado), EstadoNuevo: string(domain.EstadoDisponible), Nota: motivo}), "")
+		return prestamoError(RegistrarMovimiento(ctx, tx, MovimientoInput{PrestamoID: &p.ID, EquipoID: p.EquipoID, UsuarioID: administrativoID, Accion: domain.MovimientoCierreForzado, EstadoAnterior: string(u.Estado), EstadoNuevo: string(domain.EstadoDisponible), Nota: motivo}), "")
 	})
 }
 

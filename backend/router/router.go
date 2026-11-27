@@ -98,6 +98,10 @@ func SetupRoutes(app *fiber.App, s *session.Store) {
 		prestamoService = service.NewPrestamoService(prestamoRepo, gracia)
 	}
 	prestamoHandler := handler.NewPrestamoHandler(prestamoService)
+	prestamos.Get("/mios", prestamoHandler.Mios)
+	prestamos.Get("/", middleware.RequirePermission("ver_pendientes"), prestamoHandler.List)
+	prestamos.Get("/:id", prestamoHandler.GetByID)
+	prestamos.Get("/:id/historial", prestamoHandler.Historial)
 	prestamos.Post("/escanear", middleware.CSRF, prestamoHandler.Escanear)
 	prestamos.Patch("/:id/ubicacion", middleware.CSRF, prestamoHandler.Ubicacion)
 	prestamos.Post("/:id/devolver", middleware.CSRF, prestamoHandler.Devolver)

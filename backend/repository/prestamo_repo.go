@@ -15,8 +15,88 @@ import (
 // servicio conserva la decisión de negocio y este repositorio solo persiste.
 type PrestamoRepository struct{ pool *pgxpool.Pool }
 
+type PrestamoDetalle struct {
+	ID                   uuid.UUID  `json:"id"`
+	EquipoID             uuid.UUID  `json:"equipo_id"`
+	KitID                *uuid.UUID `json:"kit_id,omitempty"`
+	EquipoCodigo         string     `json:"equipo_codigo"`
+	EquipoNombre         string     `json:"equipo_nombre"`
+	ProfesorID           uuid.UUID  `json:"profesor_id"`
+	Profesor             string     `json:"profesor"`
+	Ubicacion            string     `json:"ubicacion"`
+	Salida               time.Time  `json:"salida"`
+	Fin                  time.Time  `json:"fin"`
+	Devolucion           *time.Time `json:"devolucion,omitempty"`
+	Estado               string     `json:"estado"`
+	ConfirmacionProfesor bool       `json:"confirmacion_profesor"`
+	ConfirmacionAdmin    bool       `json:"confirmacion_admin"`
+	MotivoCierre         *string    `json:"motivo_cierre,omitempty"`
+}
+type MovimientoPrestamo struct {
+	ID             uuid.UUID `json:"id"`
+	Accion         string    `json:"accion"`
+	EstadoAnterior *string   `json:"estado_anterior"`
+	EstadoNuevo    *string   `json:"estado_nuevo"`
+	Nota           *string   `json:"nota"`
+	Usuario        string    `json:"usuario"`
+	CreadoEn       time.Time `json:"fecha"`
+}
+
 func NewPrestamoRepository(pool *pgxpool.Pool) *PrestamoRepository {
 	return &PrestamoRepository{pool: pool}
+}
+
+const prestamoDetalleSQL = `SELECT p.id,p.equipo_id,p.kit_id,e.codigo,e.nombre,p.profesor_id,u.nombre,COALESCE(ul.nombre,''),p.salida,p.fin,p.devolucion,p.estado::text,p.confirmacion_profesor,p.confirmacion_admin,p.motivo_cierre FROM prestamos p JOIN equipos e ON e.id=p.equipo_id JOIN usuarios u ON u.id=p.profesor_id LEFT JOIN ubicaciones ul ON ul.id=COALESCE((SELECT ubicacion_id FROM kits WHERE id=p.kit_id),e.ubicacion_id)`
+
+func scanPrestamo(row pgx.Row) (PrestamoDetalle, error) {
+	var x PrestamoDetalle
+	var kit uuid.NullUUID
+	err := row.Scan(&x.ID, &x.EquipoID, &kit, &x.EquipoCodigo, &x.EquipoNombre, &x.ProfesorID, &x.Profesor, &x.Ubicacion, &x.Salida, &x.Fin, &x.Devolucion, &x.Estado, &x.ConfirmacionProfesor, &x.ConfirmacionAdmin, &x.MotivoCierre)
+	if kit.Valid {
+		x.KitID = &kit.UUID
+	}
+	return x, err
+}
+func (r *PrestamoRepository) Get(ctx context.Context, id uuid.UUID) (PrestamoDetalle, error) {
+	return scanPrestamo(r.pool.QueryRow(ctx, prestamoDetalleSQL+` WHERE p.id=$1`, id))
+}
+func (r *PrestamoRepository) ListOwn(ctx context.Context, profesorID uuid.UUID, limit, offset int) ([]PrestamoDetalle, error) {
+	return r.list(ctx, prestamoDetalleSQL+` WHERE p.profesor_id=$1 ORDER BY p.salida DESC LIMIT $2 OFFSET $3`, profesorID, limit, offset)
+}
+func (r *PrestamoRepository) List(ctx context.Context, estado string, profesorID, equipoID *uuid.UUID, limit, offset int) ([]PrestamoDetalle, error) {
+	return r.list(ctx, prestamoDetalleSQL+` WHERE ($1='' OR p.estado::text=$1) AND ($2::uuid IS NULL OR p.profesor_id=$2) AND ($3::uuid IS NULL OR p.equipo_id=$3) ORDER BY p.salida DESC LIMIT $4 OFFSET $5`, estado, profesorID, equipoID, limit, offset)
+}
+func (r *PrestamoRepository) list(ctx context.Context, query string, args ...any) ([]PrestamoDetalle, error) {
+	rows, err := r.pool.Query(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []PrestamoDetalle{}
+	for rows.Next() {
+		x, err := scanPrestamo(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, x)
+	}
+	return out, rows.Err()
+}
+func (r *PrestamoRepository) Movimientos(ctx context.Context, id uuid.UUID) ([]MovimientoPrestamo, error) {
+	rows, err := r.pool.Query(ctx, `SELECT m.id,m.accion,m.estado_anterior,m.estado_nuevo,m.nota,COALESCE(u.nombre,''),m.creado_en FROM movimientos m LEFT JOIN usuarios u ON u.id=m.usuario_id WHERE m.prestamo_id=$1 ORDER BY m.creado_en ASC`, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []MovimientoPrestamo{}
+	for rows.Next() {
+		var x MovimientoPrestamo
+		if err := rows.Scan(&x.ID, &x.Accion, &x.EstadoAnterior, &x.EstadoNuevo, &x.Nota, &x.Usuario, &x.CreadoEn); err != nil {
+			return nil, err
+		}
+		out = append(out, x)
+	}
+	return out, rows.Err()
 }
 
 func (r *PrestamoRepository) WithTx(ctx context.Context, fn func(pgx.Tx) error) error {

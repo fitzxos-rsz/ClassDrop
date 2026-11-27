@@ -88,15 +88,25 @@ loan_id="$(json_value "$loan_first" id)"
 loan_second="$(post_json "$professor_cookie" "$professor_csrf" "$scan_body" "$api/prestamos/escanear")"
 [ "$(json_value "$loan_second" id)" = "$loan_id" ]
 
+# Consultas sincronizadas y protección IDOR de los nuevos endpoints.
+run_app "curl -fsS -b $professor_cookie $api/prestamos/mios?limit=100" | grep -q "$loan_id"
+run_app "curl -fsS -b $professor_cookie $api/prestamos/$loan_id" | grep -q "$loan_id"
+run_app "curl -sS -o /dev/null -w '%{http_code}' -b $second_professor_cookie $api/prestamos/$loan_id" | grep -qx 403
+run_app "curl -fsS -b $admin_cookie $api/prestamos/?estado=activo" | grep -q "$loan_id"
+run_app "curl -fsS -b $professor_cookie $api/prestamos/$loan_id/historial" | grep -q 'prestamo_iniciado'
+
 # IDOR: otro profesor no puede modificar ni devolver un préstamo ajeno.
 run_app "curl -sS -o /dev/null -w '%{http_code}' -b $second_professor_cookie -H 'Content-Type: application/json' -H 'X-CSRF-Token: $second_professor_csrf' --data '{\"ubicacion_id\":\"$location_id\"}' -X PATCH $api/prestamos/$loan_id/ubicacion" | grep -qx 403
 run_app "curl -sS -o /dev/null -w '%{http_code}' -b $second_professor_cookie -H 'X-CSRF-Token: $second_professor_csrf' -X POST $api/prestamos/$loan_id/devolver" | grep -qx 403
 
 run_app "curl -fsS -o /dev/null -w '%{http_code}' -b $professor_cookie -H 'Content-Type: application/json' -H 'X-CSRF-Token: $professor_csrf' --data '{\"ubicacion_id\":\"$location_id\"}' -X PATCH $api/prestamos/$loan_id/ubicacion" | grep -qx 204
 run_app "curl -fsS -o /dev/null -w '%{http_code}' -b $professor_cookie -H 'X-CSRF-Token: $professor_csrf' -X POST $api/prestamos/$loan_id/devolver" | grep -qx 204
+# La segunda confirmación del profesor es conflicto, no un 500.
+run_app "curl -sS -o /dev/null -w '%{http_code}' -b $professor_cookie -H 'X-CSRF-Token: $professor_csrf' -X POST $api/prestamos/$loan_id/devolver" | grep -qx 409
 run_app "curl -fsS -b $admin_cookie $api/pendientes?limit=100" | grep -q "$loan_id"
 run_app "curl -fsS -b $admin_cookie $api/pendientes/resumen" | grep -q 'pendiente_confirmacion'
 run_app "curl -fsS -o /dev/null -w '%{http_code}' -b $admin_cookie -H 'X-CSRF-Token: $admin_csrf' -X POST $api/prestamos/$loan_id/confirmar-devolucion" | grep -qx 204
+run_app "curl -sS -o /dev/null -w '%{http_code}' -b $admin_cookie -H 'X-CSRF-Token: $admin_csrf' -X POST $api/prestamos/$loan_id/confirmar-devolucion" | grep -qx 404
 
 forced_scan="$(post_json "$professor_cookie" "$professor_csrf" "{\"codigo\":\"$forced_code\",\"fin\":\"$end\"}" "$api/prestamos/escanear")"
 forced_loan_id="$(json_value "$forced_scan" id)"
