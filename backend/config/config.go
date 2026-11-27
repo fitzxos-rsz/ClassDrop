@@ -175,6 +175,9 @@ func (c *Config) Validate() error {
 	if c.Redis.Host == "" {
 		return fmt.Errorf("REDIS_HOST es requerido")
 	}
+	if c.IsProduction() && c.Redis.Password == "" {
+		return fmt.Errorf("REDIS_PASSWORD es requerido en producción")
+	}
 
 	if c.Redis.Port < 1 || c.Redis.Port > 65535 {
 		return fmt.Errorf("REDIS_PORT inválido: %d", c.Redis.Port)

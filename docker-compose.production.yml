@@ -1,0 +1,66 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${DB_MIGRATOR_USER}
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_migrator_password
+      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_APP_USER: ${DB_USER}
+      POSTGRES_APP_PASSWORD_FILE: /run/secrets/postgres_app_password
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres/init-app-user.sh:/docker-entrypoint-initdb.d/10-app-user.sh:ro
+    secrets: [postgres_migrator_password, postgres_app_password]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+
+  redis:
+    image: redis:7-alpine
+    command: ["sh", "-c", "exec redis-server --appendonly yes --requirepass \"$$(cat /run/secrets/redis_password)\""]
+    secrets: [redis_password]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$(cat /run/secrets/redis_password)\" ping"]
+
+  migrate:
+    build: { context: ., dockerfile: backend/Dockerfile }
+    command: ["/app/migrate"]
+    restart: "no"
+    environment:
+      APP_ENV: production
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_USER: ${DB_MIGRATOR_USER}
+      DB_NAME: ${DB_NAME}
+      DB_SSLMODE: disable
+    secrets: [postgres_migrator_password]
+    entrypoint: ["/bin/sh", "-c", "export DB_PASSWORD=$$(cat /run/secrets/postgres_migrator_password); exec /app/migrate"]
+    depends_on: { postgres: { condition: service_healthy } }
+
+  app:
+    build: { context: ., dockerfile: backend/Dockerfile }
+    restart: unless-stopped
+    environment:
+      APP_ENV: production
+      APP_PORT: "8080"
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_USER: ${DB_USER}
+      DB_NAME: ${DB_NAME}
+      DB_SSLMODE: disable
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      SESSION_COOKIE_SECURE: "true"
+    secrets: [postgres_app_password, redis_password]
+    entrypoint: ["/bin/sh", "-c", "export DB_PASSWORD=$$(cat /run/secrets/postgres_app_password); export REDIS_PASSWORD=$$(cat /run/secrets/redis_password); exec /app/api"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+
+secrets:
+  postgres_migrator_password: { file: ./secrets/postgres_migrator_password }
+  postgres_app_password: { file: ./secrets/postgres_app_password }
+  redis_password: { file: ./secrets/redis_password }
+
+volumes:
+  postgres_data:

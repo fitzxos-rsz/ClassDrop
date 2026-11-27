@@ -3,15 +3,18 @@ services:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${DB_USER:-plataforma_app}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-plataforma_secure_pw}
+      POSTGRES_USER: ${DB_MIGRATOR_USER:-plataforma_migrator}
+      POSTGRES_PASSWORD: ${DB_MIGRATOR_PASSWORD:-plataforma_migrator_pw}
       POSTGRES_DB: ${DB_NAME:-plataforma_db}
+      POSTGRES_APP_USER: ${DB_USER:-plataforma_app}
+      POSTGRES_APP_PASSWORD: ${DB_PASSWORD:-plataforma_app_pw}
     ports:
       - "${DEV_POSTGRES_HOST_PORT:-5433}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres/init-app-user.sh:/docker-entrypoint-initdb.d/10-app-user.sh:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-plataforma_app} -d ${DB_NAME:-plataforma_db}"]
+      test: ["CMD-SHELL", "pg_isready -U ${DB_MIGRATOR_USER:-plataforma_migrator} -d ${DB_NAME:-plataforma_db}"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -22,7 +25,14 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
-    command: ["redis-server", "--appendonly", "yes"]
+    command:
+      - sh
+      - -ec
+      - |
+        if [ -n "$$REDIS_PASSWORD" ]; then
+          exec redis-server --appendonly yes --requirepass "$$REDIS_PASSWORD"
+        fi
+        exec redis-server --appendonly yes
     ports:
       - "${DEV_REDIS_HOST_PORT:-6381}:6379"
     volumes:
@@ -47,6 +57,8 @@ services:
       APP_PORT: "8080"
       DB_HOST: postgres
       DB_PORT: "5432"
+      DB_USER: ${DB_MIGRATOR_USER:-plataforma_migrator}
+      DB_PASSWORD: ${DB_MIGRATOR_PASSWORD:-plataforma_migrator_pw}
       DB_SSLMODE: disable
       REDIS_HOST: redis
       REDIS_PORT: "6379"

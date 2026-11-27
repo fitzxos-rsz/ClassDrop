@@ -21,6 +21,14 @@ RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build \
     -ldflags="-w -s" \
     -o /app/bin/migrate ./backend/cmd/migrate
 
+# El frontend se compila en una etapa independiente y sólo su dist llega a producción.
+FROM node:22-alpine AS frontend-builder
+WORKDIR /app
+COPY frontend/package.json frontend/yarn.lock ./frontend/
+RUN corepack enable && yarn --cwd frontend install --frozen-lockfile
+COPY frontend ./frontend
+RUN yarn --cwd frontend build
+
 # Final runtime stage (mínima y segura)
 FROM alpine:3.24.2@sha256:294b683cb724975bec92580e1e685676bd4b50bda910ddb8c51d4cabeaec77e6
 
@@ -37,6 +45,7 @@ WORKDIR /app
 COPY --from=builder --chown=appuser:appgroup /app/bin/api /app/api
 COPY --from=builder --chown=appuser:appgroup /app/bin/migrate /app/migrate
 COPY --from=builder --chown=appuser:appgroup /app/backend/database/migrations /app/backend/database/migrations
+COPY --from=frontend-builder --chown=appuser:appgroup /app/frontend/dist /app/frontend/dist
 COPY --chown=appuser:appgroup backend/docker-entrypoint.sh /app/docker-entrypoint.sh
 RUN chmod 0555 /app/docker-entrypoint.sh
 
