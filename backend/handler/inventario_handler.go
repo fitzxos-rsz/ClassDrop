@@ -155,9 +155,21 @@ func (h *InventarioHandler) Catalogo(c fiber.Ctx) error {
 	if p < 1 {
 		p = 1
 	}
+	incluirResponsable := false
+	for _, permiso := range c.Locals(middleware.UserLocalKey).(*domain.UsuarioAuth).Permisos {
+		if permiso == "ver_pendientes" {
+			incluirResponsable = true
+			break
+		}
+	}
 	x, e := h.r.Catalogo(c.Context(), c.Query("tipo"), c.Query("estado"), c.Query("q"), l, (p-1)*l)
 	if e != nil {
 		return domain.NewInternalError(e)
+	}
+	if !incluirResponsable {
+		for i := range x {
+			x[i].Responsable = ""
+		}
 	}
 	return c.JSON(fiber.Map{"items": x, "page": p, "limit": l})
 }

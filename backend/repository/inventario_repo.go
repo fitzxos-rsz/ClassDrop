@@ -40,13 +40,14 @@ func (r *InventarioRepository) ListUbicaciones(c context.Context) ([]Ubicacion, 
 }
 
 type Equipo struct {
-	ID        uuid.UUID `json:"id"`
-	Codigo    string    `json:"codigo"`
-	Nombre    string    `json:"nombre"`
-	Tipo      string    `json:"tipo"`
-	Estado    string    `json:"estado"`
-	Ubicacion string    `json:"ubicacion"`
-	Fijo      bool      `json:"fijo_de_aula"`
+	ID          uuid.UUID `json:"id"`
+	Codigo      string    `json:"codigo"`
+	Nombre      string    `json:"nombre"`
+	Tipo        string    `json:"tipo"`
+	Estado      string    `json:"estado"`
+	Ubicacion   string    `json:"ubicacion"`
+	Responsable string    `json:"responsable,omitempty"`
+	Fijo        bool      `json:"fijo_de_aula"`
 }
 
 func (r *InventarioRepository) CreateEquipo(c context.Context, cod, n, t string, u uuid.UUID, f bool) (uuid.UUID, error) {
@@ -55,7 +56,7 @@ func (r *InventarioRepository) CreateEquipo(c context.Context, cod, n, t string,
 	return id, e
 }
 func (r *InventarioRepository) Catalogo(c context.Context, t, estado, texto string, l, o int) ([]Equipo, error) {
-	rows, e := r.pool.Query(c, `SELECT id,codigo,nombre,tipo,estado,COALESCE(ubicacion,''),false FROM v_catalogo_equipos WHERE ($1='' OR tipo=$1) AND ($2='' OR estado::text=$2) AND ($3='' OR nombre ILIKE '%'||$3||'%' OR codigo ILIKE '%'||$3||'%') ORDER BY nombre LIMIT $4 OFFSET $5`, t, estado, texto, l, o)
+	rows, e := r.pool.Query(c, `SELECT id,codigo,nombre,tipo,estado,COALESCE(ubicacion,''),COALESCE(responsable,''),false FROM v_catalogo_equipos WHERE ($1='' OR tipo=$1) AND ($2='' OR estado::text=$2) AND ($3='' OR nombre ILIKE '%'||$3||'%' OR codigo ILIKE '%'||$3||'%') ORDER BY nombre LIMIT $4 OFFSET $5`, t, estado, texto, l, o)
 	if e != nil {
 		return nil, e
 	}
@@ -63,7 +64,7 @@ func (r *InventarioRepository) Catalogo(c context.Context, t, estado, texto stri
 	out := []Equipo{}
 	for rows.Next() {
 		var x Equipo
-		e = rows.Scan(&x.ID, &x.Codigo, &x.Nombre, &x.Tipo, &x.Estado, &x.Ubicacion, &x.Fijo)
+		e = rows.Scan(&x.ID, &x.Codigo, &x.Nombre, &x.Tipo, &x.Estado, &x.Ubicacion, &x.Responsable, &x.Fijo)
 		if e != nil {
 			return nil, e
 		}
