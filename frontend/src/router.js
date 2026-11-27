@@ -15,6 +15,7 @@ const router = createRouter({ history: createWebHistory(), routes: [
   { path: '/', name: 'home', component: DashboardView },
   { path: '/catalogo', name: 'catalog', component: CatalogView },
   { path: '/solicitar', name: 'request', component: ScanLoanView },
+  { path: '/e/:codigo', name: 'equipment-qr', redirect: to => ({ name: 'request', query: { codigo: to.params.codigo } }) },
   { path: '/actividad', name: 'activity', component: ActivityView },
   { path: '/cuentas', redirect: '/cuentas/secretarias' },
   { path: '/cuentas/secretarias', name: 'secretaries', component: AccountsView, props: { roleName: 'Administrativo' }, meta: { permission: 'gestionar_cuentas' } },
@@ -31,6 +32,6 @@ router.beforeEach(async (to) => {
     const { usuario } = await api.me()
     if (to.meta.permission && !usuario.permisos?.includes(to.meta.permission)) return '/'
     return true
-  } catch { return '/login' }
+  } catch { return { name: 'login', query: { redirect: to.fullPath } } }
 })
 export default router
