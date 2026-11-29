@@ -2,11 +2,12 @@
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, setCsrfToken } from '../services/api'
-const router = useRouter(); const route = useRoute(); const emit = defineEmits(['user-loaded'])
+import { defaultRouteFor, setSessionUser } from '../services/session'
+const router = useRouter(); const route = useRoute()
 const username = ref(''); const password = ref(''); const visible = ref(false); const loading = ref(false); const error = ref('')
 async function login() {
   error.value = ''; loading.value = true
-  try { const data = await api.login(username.value, password.value); setCsrfToken(data.csrf_token); emit('user-loaded', data.usuario); const redirect = typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/') ? route.query.redirect : (data.usuario.permisos?.includes('gestionar_cuentas') ? '/cuentas/secretarias' : '/'); router.push(redirect) }
+  try { const data = await api.login(username.value, password.value); setCsrfToken(data.csrf_token); setSessionUser(data.usuario); const redirect = typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/') ? route.query.redirect : defaultRouteFor(data.usuario); router.push(redirect) }
   catch (e) { error.value = e.message }
   finally { loading.value = false }
 }

@@ -1,16 +1,22 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, setCsrfToken } from './services/api'
+import { clearSession, currentUser, hasPermission, restoreSession, sessionReady } from './services/session'
 
 const route = useRoute(); const router = useRouter(); const drawer = ref(true)
-const user = ref(null)
+const user = currentUser
 const isPublic = computed(() => route.meta.public)
-const isStaff = computed(() => user.value?.permisos?.includes('gestionar_equipos'))
-const isSuperAdmin = computed(() => user.value?.permisos?.includes('gestionar_cuentas'))
+const isStaff = computed(() => hasPermission(user.value, 'gestionar_equipos'))
+const isSuperAdmin = computed(() => hasPermission(user.value, 'gestionar_cuentas'))
 const nav = computed(() => isSuperAdmin.value ? [
+  { title: 'Inicio', icon: 'mdi-view-dashboard-outline', to: '/superadministracion' },
   { title: 'Secretarias', icon: 'mdi-account-tie-outline', to: '/cuentas/secretarias' },
   { title: 'Docentes', icon: 'mdi-school-outline', to: '/cuentas/docentes' },
+  { title: 'Control', icon: 'mdi-clipboard-pulse-outline', to: '/control' },
+  { title: 'Inventario', icon: 'mdi-package-variant-closed-plus', to: '/inventario' },
+  { title: 'Pendientes', icon: 'mdi-clipboard-alert-outline', to: '/pendientes' },
+  { title: 'Reservas', icon: 'mdi-calendar-clock-outline', to: '/reservas' },
 ] : isStaff.value ? [
   { title: 'Control', icon: 'mdi-view-dashboard-outline', to: '/' },
   { title: 'Inventario', icon: 'mdi-package-variant-closed-plus', to: '/inventario' },
@@ -23,13 +29,14 @@ const nav = computed(() => isSuperAdmin.value ? [
   { title: 'Mi actividad', icon: 'mdi-calendar-clock-outline', to: '/actividad' },
 ])
 const navLinks = computed(() => nav.value.filter((item) => !item.heading))
-async function loadUser() { try { user.value = (await api.me()).usuario } catch { user.value = null } }
-async function logout() { try { await api.logout() } finally { setCsrfToken(''); user.value = null; router.push('/login') } }
+async function loadUser() { await restoreSession() }
+async function logout() { try { await api.logout() } finally { setCsrfToken(''); clearSession(); router.push('/login') } }
+onMounted(restoreSession)
 </script>
 
 <template>
   <v-app>
-    <template v-if="!isPublic">
+    <template v-if="sessionReady && !isPublic">
       <v-app-bar class="main-app-bar" density="comfortable" elevation="0">
         <v-app-bar-nav-icon class="d-md-none" @click="drawer = !drawer" />
         <v-avatar class="app-mark ml-2 mr-2" size="34" rounded="lg"><v-icon icon="mdi-cube-outline" /></v-avatar>
@@ -55,9 +62,10 @@ async function logout() { try { await api.logout() } finally { setCsrfToken('');
       </v-navigation-drawer>
     </template>
     <v-main :class="{ 'login-main': isPublic }">
-      <router-view @user-loaded="user = $event" />
+      <v-container v-if="!sessionReady && !isPublic" class="page-container"><v-skeleton-loader type="heading, card, card" /></v-container>
+      <router-view v-else />
     </v-main>
-    <v-bottom-navigation v-if="!isPublic" class="d-md-none" color="primary" grow elevation="8">
+    <v-bottom-navigation v-if="sessionReady && !isPublic" class="d-md-none" color="primary" grow elevation="8">
       <v-btn v-for="item in navLinks.slice(0, 4)" :key="item.to" :to="item.to" :icon="item.icon" :value="item.to"><span>{{ item.title }}</span></v-btn>
     </v-bottom-navigation>
   </v-app>
