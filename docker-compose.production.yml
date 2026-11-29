@@ -1,66 +1,109 @@
+# Despliegue local endurecido. No publica PostgreSQL ni Redis: sólo la API se
+# expone al host, y los secretos se montan desde archivos externos de Docker.
 services:
   postgres:
     image: postgres:16-alpine
+    restart: unless-stopped
     environment:
-      POSTGRES_USER: ${DB_MIGRATOR_USER}
-      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_migrator_password
-      POSTGRES_DB: ${DB_NAME}
-      POSTGRES_APP_USER: ${DB_USER}
-      POSTGRES_APP_PASSWORD_FILE: /run/secrets/postgres_app_password
+      POSTGRES_USER: ${DB_MIGRATOR_USER:?DB_MIGRATOR_USER es requerido}
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_migrator_password
+      POSTGRES_DB: ${DB_NAME:?DB_NAME es requerido}
+      POSTGRES_APP_USER: ${DB_USER:?DB_USER es requerido}
+      POSTGRES_APP_PASSWORD_FILE: /run/secrets/db_app_password
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - postgres_production_data:/var/lib/postgresql/data
       - ./docker/postgres/init-app-user.sh:/docker-entrypoint-initdb.d/10-app-user.sh:ro
-    secrets: [postgres_migrator_password, postgres_app_password]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    secrets: [db_migrator_password, db_app_password]
+    networks: [plataforma_production_net]
 
   redis:
     image: redis:7-alpine
-    command: ["sh", "-c", "exec redis-server --appendonly yes --requirepass \"$$(cat /run/secrets/redis_password)\""]
-    secrets: [redis_password]
+    restart: unless-stopped
+    command: ["sh", "-ec", "exec redis-server --appendonly yes --requirepass \"$$(cat /run/secrets/redis_password)\""]
+    volumes:
+      - redis_production_data:/data
     healthcheck:
-      test: ["CMD-SHELL", "redis-cli -a \"$$(cat /run/secrets/redis_password)\" ping"]
+      test: ["CMD-SHELL", "redis-cli --no-auth-warning -a \"$$(cat /run/secrets/redis_password)\" ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    secrets: [redis_password]
+    networks: [plataforma_production_net]
 
   migrate:
-    build: { context: ., dockerfile: backend/Dockerfile }
+    image: classdrop-backend:production
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
     command: ["/app/migrate"]
     restart: "no"
-    environment:
-      APP_ENV: production
-      DB_HOST: postgres
-      DB_PORT: "5432"
-      DB_USER: ${DB_MIGRATOR_USER}
-      DB_NAME: ${DB_NAME}
-      DB_SSLMODE: disable
-    secrets: [postgres_migrator_password]
-    entrypoint: ["/bin/sh", "-c", "export DB_PASSWORD=$$(cat /run/secrets/postgres_migrator_password); exec /app/migrate"]
-    depends_on: { postgres: { condition: service_healthy } }
-
-  app:
-    build: { context: ., dockerfile: backend/Dockerfile }
-    restart: unless-stopped
-    environment:
+    environment: &app_environment
       APP_ENV: production
       APP_PORT: "8080"
+      APP_NAME: ${APP_NAME:?APP_NAME es requerido}
       DB_HOST: postgres
       DB_PORT: "5432"
-      DB_USER: ${DB_USER}
-      DB_NAME: ${DB_NAME}
-      DB_SSLMODE: disable
+      DB_NAME: ${DB_NAME:?DB_NAME es requerido}
+      DB_USER: ${DB_MIGRATOR_USER:?DB_MIGRATOR_USER es requerido}
+      DB_PASSWORD_FILE: /run/secrets/db_migrator_password
+      DB_SSLMODE: ${DB_SSLMODE:?DB_SSLMODE es requerido}
       REDIS_HOST: redis
       REDIS_PORT: "6379"
+      REDIS_PASSWORD_FILE: /run/secrets/redis_password
       SESSION_COOKIE_SECURE: "true"
-    secrets: [postgres_app_password, redis_password]
-    entrypoint: ["/bin/sh", "-c", "export DB_PASSWORD=$$(cat /run/secrets/postgres_app_password); export REDIS_PASSWORD=$$(cat /run/secrets/redis_password); exec /app/api"]
+      APP_CORS_ORIGIN: ${APP_CORS_ORIGIN:?APP_CORS_ORIGIN es requerido}
+      FRONT_URL: ${FRONT_URL:?FRONT_URL es requerido}
+      SUPERADMIN_USERNAME_FILE: /run/secrets/superadmin_username
+      SUPERADMIN_PASSWORD_FILE: /run/secrets/superadmin_password
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    secrets: [db_migrator_password, redis_password, superadmin_username, superadmin_password]
+    networks: [plataforma_production_net]
+
+  app:
+    image: classdrop-backend:production
+    restart: unless-stopped
+    environment:
+      <<: *app_environment
+      DB_USER: ${DB_USER:?DB_USER es requerido}
+      DB_PASSWORD_FILE: /run/secrets/db_app_password
+    ports:
+      - "${APP_HOST_PORT:?APP_HOST_PORT es requerido}:8080"
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
       migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/api/v1/health"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    secrets: [db_app_password, redis_password, superadmin_username, superadmin_password]
+    networks: [plataforma_production_net]
 
 secrets:
-  postgres_migrator_password: { file: ./secrets/postgres_migrator_password }
-  postgres_app_password: { file: ./secrets/postgres_app_password }
-  redis_password: { file: ./secrets/redis_password }
+  db_migrator_password:
+    file: ${DB_MIGRATOR_PASSWORD_FILE:?DB_MIGRATOR_PASSWORD_FILE es requerido}
+  db_app_password:
+    file: ${DB_APP_PASSWORD_FILE:?DB_APP_PASSWORD_FILE es requerido}
+  redis_password:
+    file: ${REDIS_PASSWORD_FILE:?REDIS_PASSWORD_FILE es requerido}
+  superadmin_username:
+    file: ${SUPERADMIN_USERNAME_FILE:?SUPERADMIN_USERNAME_FILE es requerido}
+  superadmin_password:
+    file: ${SUPERADMIN_PASSWORD_FILE:?SUPERADMIN_PASSWORD_FILE es requerido}
 
 volumes:
-  postgres_data:
+  postgres_production_data:
+  redis_production_data:
+
+networks:
+  plataforma_production_net:
+    internal: true

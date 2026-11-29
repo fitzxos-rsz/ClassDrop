@@ -6,6 +6,8 @@ load_secret() {
   case "$name" in
     DB_PASSWORD) file="${DB_PASSWORD_FILE:-}" ;;
     REDIS_PASSWORD) file="${REDIS_PASSWORD_FILE:-}" ;;
+    SUPERADMIN_USERNAME) file="${SUPERADMIN_USERNAME_FILE:-}" ;;
+    SUPERADMIN_PASSWORD) file="${SUPERADMIN_PASSWORD_FILE:-}" ;;
     *) echo "Secreto no permitido" >&2; exit 1 ;;
   esac
   if [ -n "${file:-}" ]; then
@@ -17,4 +19,6 @@ load_secret() {
 
 load_secret DB_PASSWORD
 load_secret REDIS_PASSWORD
+load_secret SUPERADMIN_USERNAME
+load_secret SUPERADMIN_PASSWORD
 exec "$@"

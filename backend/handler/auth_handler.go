@@ -94,6 +94,11 @@ func (h *AuthHandler) ChangePassword(c fiber.Ctx) error {
 	if err := h.service.ChangePassword(c.Context(), u.ID, in.Password); err != nil {
 		return err
 	}
+	// El cambio incrementa session_version en la base. Cerramos también la
+	// sesión actual para que todas las sesiones anteriores queden invalidadas.
+	if session, err := h.store.Get(c); err == nil {
+		_ = session.Destroy()
+	}
 	return c.SendStatus(fiber.StatusNoContent)
 }
 func publicUser(u *domain.UsuarioAuth) fiber.Map {

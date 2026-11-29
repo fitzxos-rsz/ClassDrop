@@ -6,7 +6,7 @@ const users = ref([]); const roles = ref([]); const loading = ref(true); const a
 const empty = () => ({ id: '', nombre: '', usuario: '', email: '', password: '' }); const form = ref(empty()); const newPassword = ref('')
 const passwordHint = 'Mínimo 8 caracteres, una mayúscula, un número y un carácter especial.'
 const isPasswordCompliant = (value) => value.length >= 8 && /[A-ZÁÉÍÓÚÑ]/.test(value) && /\d/.test(value) && /[^\p{L}\p{N}\s]/u.test(value)
-const title = computed(() => props.roleName === 'Administrativo' ? 'Secretarias' : 'Docentes'); const singleTitle = computed(() => props.roleName === 'Administrativo' ? 'Secretaría' : 'Docente'); const icon = computed(() => props.roleName === 'Administrativo' ? 'mdi-account-tie-outline' : 'mdi-school-outline')
+const title = computed(() => props.roleName === 'Administrativo' ? 'Secretarias' : props.roleName === 'SuperAdministrador' ? 'Superadministradores' : 'Docentes'); const singleTitle = computed(() => props.roleName === 'Administrativo' ? 'Secretaría' : props.roleName === 'SuperAdministrador' ? 'Superadministrador' : 'Docente'); const icon = computed(() => props.roleName === 'Administrativo' ? 'mdi-account-tie-outline' : props.roleName === 'SuperAdministrador' ? 'mdi-shield-crown-outline' : 'mdi-school-outline')
 const roleId = computed(() => roles.value.find(x => x.nombre === props.roleName)?.id || '')
 const visibleUsers = computed(() => users.value.filter(x => x.roles?.includes(props.roleName) && (!search.value || `${x.nombre} ${x.usuario}`.toLowerCase().includes(search.value.toLowerCase()))))
 async function load() { loading.value = true; try { const [u, r] = await Promise.all([api.users({ limit: 100 }), api.roles()]); users.value = u.items || []; roles.value = r.items || [] } catch (e) { error.value = e.message } finally { loading.value = false } }
@@ -56,7 +56,7 @@ watch(() => props.roleName, load); onMounted(load)
           <div class="account-actions d-flex ga-1">
             <v-btn icon="mdi-key-outline" variant="text" aria-label="Restablecer contraseña" @click="openReset(user)" />
             <v-btn icon="mdi-pencil-outline" variant="text" aria-label="Editar cuenta" @click="edit(user)" />
-            <v-btn icon="mdi-delete-outline" color="error" variant="text" aria-label="Eliminar cuenta" @click="openDelete(user)" />
+            <v-btn v-if="!user.cuenta_inicial" icon="mdi-delete-outline" color="error" variant="text" aria-label="Eliminar cuenta" @click="openDelete(user)" />
           </div>
         </v-card-text>
       </v-card>

@@ -56,7 +56,7 @@ func (s *AdminService) SetActive(ctx context.Context, actor, target uuid.UUID, a
 	if !active && actor == target {
 		return domain.NewForbiddenError("No puede desactivarse a sí mismo")
 	}
-	return s.repo.SetUserActive(ctx, target, active)
+	return UserConflictError(s.repo.SetUserActive(ctx, target, active))
 }
 func (s *AdminService) Reset(ctx context.Context, id uuid.UUID) (string, error) {
 	p, e := temporaryPassword()
@@ -80,7 +80,7 @@ func (s *AdminService) SetPassword(ctx context.Context, id uuid.UUID, password s
 	return s.repo.SetPassword(ctx, id, hash)
 }
 func (s *AdminService) SetRoles(ctx context.Context, id uuid.UUID, roles []uuid.UUID) error {
-	return s.repo.SetUserRoles(ctx, id, roles)
+	return UserConflictError(s.repo.SetUserRoles(ctx, id, roles))
 }
 func (s *AdminService) CreateRole(ctx context.Context, name string, perms []uuid.UUID) (uuid.UUID, error) {
 	if len(strings.TrimSpace(name)) < 3 {
@@ -100,7 +100,13 @@ func UserConflictError(err error) error {
 		return nil
 	}
 	var databaseError *pgconn.PgError
-	if !errors.As(err, &databaseError) || databaseError.Code != "23505" {
+	if !errors.As(err, &databaseError) {
+		return err
+	}
+	if databaseError.Code == "P0001" {
+		return domain.NewConflictError("No es posible retirar o desactivar esta cuenta protegida")
+	}
+	if databaseError.Code != "23505" {
 		return err
 	}
 	if databaseError.ConstraintName == "idx_usuarios_usuario_ci" {

@@ -10,6 +10,7 @@ import InventoryView from './views/InventoryView.vue'
 import ScanLoanView from './views/ScanLoanView.vue'
 import ActivityView from './views/ActivityView.vue'
 import AccountsView from './views/AccountsView.vue'
+import ProfileView from './views/ProfileView.vue'
 import { defaultRouteFor, hasPermission, restoreSession } from './services/session'
 
 const router = createRouter({ history: createWebHistory(), routes: [
@@ -18,6 +19,7 @@ const router = createRouter({ history: createWebHistory(), routes: [
   { path: '/docente', name: 'teacher-home', component: ProfessorHomeView },
   { path: '/control', name: 'staff-home', component: StaffHomeView, meta: { permission: 'gestionar_equipos' } },
   { path: '/superadministracion', name: 'superadmin-home', component: SuperAdminDashboard, meta: { permission: 'gestionar_cuentas' } },
+  { path: '/perfil', name: 'profile', component: ProfileView },
   { path: '/catalogo', name: 'catalog', component: CatalogView },
   { path: '/solicitar', name: 'request', component: ScanLoanView },
   { path: '/e/:codigo', name: 'equipment-qr', redirect: to => ({ name: 'request', query: { codigo: to.params.codigo } }) },
@@ -25,6 +27,7 @@ const router = createRouter({ history: createWebHistory(), routes: [
   { path: '/cuentas', redirect: '/cuentas/secretarias' },
   { path: '/cuentas/secretarias', name: 'secretaries', component: AccountsView, props: { roleName: 'Administrativo' }, meta: { permission: 'gestionar_cuentas' } },
   { path: '/cuentas/docentes', name: 'teachers', component: AccountsView, props: { roleName: 'Profesor' }, meta: { permission: 'gestionar_cuentas' } },
+  { path: '/cuentas/superadministradores', name: 'superadmins', component: AccountsView, props: { roleName: 'SuperAdministrador' }, meta: { permission: 'gestionar_cuentas' } },
   { path: '/reservas', name: 'reservations', component: ReservationsView },
   { path: '/pendientes', name: 'pending', component: PendingView, meta: { permission: 'ver_pendientes' } },
   { path: '/inventario', name: 'inventory', component: InventoryView, meta: { permission: 'gestionar_equipos' } },

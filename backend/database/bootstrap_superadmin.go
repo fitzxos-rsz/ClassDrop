@@ -12,9 +12,9 @@ import (
 	"plataformaweb/backend/service"
 )
 
-// BootstrapSuperAdmin crea la primera cuenta de SuperAdministrador o migra la
-// cuenta anterior "superadmin". Una vez creada con el usuario configurado, no
-// vuelve a cambiar su contraseña en reinicios posteriores.
+// BootstrapSuperAdmin crea la cuenta inicial protegida de SuperAdministrador.
+// Las credenciales sólo se usan cuando la cuenta aún no existe: un reinicio
+// nunca cambia una contraseña elegida desde la aplicación.
 func BootstrapSuperAdmin(ctx context.Context, pool *pgxpool.Pool, username, password string) error {
 	username = strings.TrimSpace(username)
 	if username == "" && password == "" {
@@ -38,27 +38,28 @@ func BootstrapSuperAdmin(ctx context.Context, pool *pgxpool.Pool, username, pass
 	var userID uuid.UUID
 	err = tx.QueryRow(ctx, `SELECT id FROM usuarios WHERE lower(usuario)=lower($1)`, username).Scan(&userID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		// Solo migra la cuenta antigua una vez. La cuenta ya actualizada no se
-		// sobrescribe para preservar cambios de contraseña posteriores.
-		err = tx.QueryRow(ctx, `SELECT id FROM usuarios WHERE lower(usuario)='superadmin'`).Scan(&userID)
-		if errors.Is(err, pgx.ErrNoRows) {
-			hash, hashErr := service.HashPassword(password)
-			if hashErr != nil {
-				return hashErr
-			}
-			err = tx.QueryRow(ctx, `INSERT INTO usuarios(nombre,usuario,email,password_hash,password_temporal,activo) VALUES('Superadministrador',$1,$2,$3,false,true) RETURNING id`, username, strings.ToLower(username)+"@cuenta.local", hash).Scan(&userID)
-		} else if err == nil {
-			hash, hashErr := service.HashPassword(password)
-			if hashErr != nil {
-				return hashErr
-			}
-			_, err = tx.Exec(ctx, `UPDATE usuarios SET nombre='Superadministrador',usuario=$2,password_hash=$3,password_temporal=false,activo=true,session_version=session_version+1 WHERE id=$1`, userID, username, hash)
+		// Si hay una cuenta histórica, se conserva intacta: no se renombra ni se
+		// reemplaza su contraseña mediante secretos de arranque.
+		var existingSuperAdmin bool
+		if err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM usuario_rol ur JOIN roles r ON r.id=ur.rol_id WHERE lower(r.nombre)='superadministrador')`).Scan(&existingSuperAdmin); err != nil {
+			return err
 		}
-	}
-	if err != nil {
+		if !existingSuperAdmin {
+			hash, hashErr := service.HashPassword(password)
+			if hashErr != nil {
+				return hashErr
+			}
+			err = tx.QueryRow(ctx, `INSERT INTO usuarios(nombre,usuario,email,password_hash,password_temporal,activo,es_cuenta_inicial) VALUES('Superadministrador',$1,$2,$3,false,true,true) RETURNING id`, username, strings.ToLower(username)+"@cuenta.local", hash).Scan(&userID)
+		} else {
+			return fmt.Errorf("ya existe una cuenta SuperAdministrador; no se crea otra desde el arranque")
+		}
+	} else if err != nil {
 		return err
 	}
 	if _, err = tx.Exec(ctx, `INSERT INTO usuario_rol(usuario_id,rol_id) VALUES($1,$2) ON CONFLICT DO NOTHING`, userID, roleID); err != nil {
+		return err
+	}
+	if _, err = tx.Exec(ctx, `UPDATE usuarios SET es_cuenta_inicial=true WHERE id=$1`, userID); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)

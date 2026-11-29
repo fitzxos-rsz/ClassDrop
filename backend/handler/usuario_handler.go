@@ -40,7 +40,7 @@ func (h *UsuarioHandler) Create(c fiber.Ctx) error {
 	if ok, err := h.repo.AssignableRoleIDs(c.Context(), x.Roles); err != nil {
 		return domain.NewInternalError(err)
 	} else if !ok {
-		return domain.NewBadRequestError("Debe asignar únicamente el rol Docente o Secretaría", nil)
+		return domain.NewBadRequestError("Debe asignar un rol permitido", nil)
 	}
 	id, p, e := h.svc.CreateUser(c.Context(), x.Nombre, x.Usuario, x.Email, x.Password)
 	if e != nil {
@@ -158,7 +158,7 @@ func (h *UsuarioHandler) Roles(c fiber.Ctx) error {
 	if ok, err := h.repo.AssignableRoleIDs(c.Context(), x.Roles); err != nil {
 		return domain.NewInternalError(err)
 	} else if !ok {
-		return domain.NewBadRequestError("Debe asignar únicamente el rol Docente o Secretaría", nil)
+		return domain.NewBadRequestError("Debe asignar un rol permitido", nil)
 	}
 	if e = h.svc.SetRoles(c.Context(), id, x.Roles); e != nil {
 		return e

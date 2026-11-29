@@ -13,6 +13,7 @@ const nav = computed(() => isSuperAdmin.value ? [
   { title: 'Inicio', icon: 'mdi-view-dashboard-outline', to: '/superadministracion' },
   { title: 'Secretarias', icon: 'mdi-account-tie-outline', to: '/cuentas/secretarias' },
   { title: 'Docentes', icon: 'mdi-school-outline', to: '/cuentas/docentes' },
+  { title: 'Superadministradores', icon: 'mdi-shield-crown-outline', to: '/cuentas/superadministradores' },
   { title: 'Control', icon: 'mdi-clipboard-pulse-outline', to: '/control' },
   { title: 'Inventario', icon: 'mdi-package-variant-closed-plus', to: '/inventario' },
   { title: 'Pendientes', icon: 'mdi-clipboard-alert-outline', to: '/pendientes' },
@@ -42,7 +43,7 @@ onMounted(restoreSession)
         <v-avatar class="app-mark ml-2 mr-2" size="34" rounded="lg"><v-icon icon="mdi-cube-outline" /></v-avatar>
         <v-app-bar-title class="font-weight-bold">Préstamo de equipos</v-app-bar-title>
         <v-btn icon="mdi-bell-outline" aria-label="Ver notificaciones" />
-        <v-btn class="account-top-button d-none d-sm-flex" prepend-icon="mdi-account-circle-outline" variant="text" @click="loadUser">{{ user?.nombre || 'Mi cuenta' }}</v-btn>
+        <v-btn class="account-top-button d-none d-sm-flex" prepend-icon="mdi-account-circle-outline" variant="text" to="/perfil">{{ user?.nombre || 'Mi cuenta' }}</v-btn>
         <v-btn icon="mdi-logout" aria-label="Cerrar sesión" @click="logout" />
       </v-app-bar>
       <v-navigation-drawer v-model="drawer" class="main-drawer" :permanent="$vuetify.display.mdAndUp" :temporary="!$vuetify.display.mdAndUp" width="282">

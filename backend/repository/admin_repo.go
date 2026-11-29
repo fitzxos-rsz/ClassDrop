@@ -79,11 +79,12 @@ type UserRow struct {
 	Email            string    `json:"email"`
 	Activo           bool      `json:"activo"`
 	PasswordTemporal bool      `json:"password_temporal"`
+	CuentaInicial    bool      `json:"cuenta_inicial"`
 	Roles            []string  `json:"roles"`
 }
 
 func (r *AdminRepository) ListUsers(c context.Context, q string, limit, offset int) ([]UserRow, error) {
-	rows, e := r.pool.Query(c, `SELECT u.id,u.nombre,u.usuario,u.email,u.activo,u.password_temporal,COALESCE(array_agg(r.nombre) FILTER (WHERE r.nombre IS NOT NULL),'{}') FROM usuarios u LEFT JOIN usuario_rol ur ON ur.usuario_id=u.id LEFT JOIN roles r ON r.id=ur.rol_id WHERE (u.nombre ILIKE '%'||$1||'%' OR u.usuario ILIKE '%'||$1||'%') AND EXISTS (SELECT 1 FROM usuario_rol ur2 JOIN roles r2 ON r2.id=ur2.rol_id WHERE ur2.usuario_id=u.id AND lower(r2.nombre) IN ('profesor','administrativo')) GROUP BY u.id ORDER BY u.nombre LIMIT $2 OFFSET $3`, q, limit, offset)
+	rows, e := r.pool.Query(c, `SELECT u.id,u.nombre,u.usuario,u.email,u.activo,u.password_temporal,u.es_cuenta_inicial,COALESCE(array_agg(r.nombre) FILTER (WHERE r.nombre IS NOT NULL),'{}') FROM usuarios u LEFT JOIN usuario_rol ur ON ur.usuario_id=u.id LEFT JOIN roles r ON r.id=ur.rol_id WHERE (u.nombre ILIKE '%'||$1||'%' OR u.usuario ILIKE '%'||$1||'%') AND EXISTS (SELECT 1 FROM usuario_rol ur2 JOIN roles r2 ON r2.id=ur2.rol_id WHERE ur2.usuario_id=u.id AND lower(r2.nombre) IN ('profesor','administrativo','superadministrador')) GROUP BY u.id ORDER BY u.nombre LIMIT $2 OFFSET $3`, q, limit, offset)
 	if e != nil {
 		return nil, e
 	}
@@ -91,7 +92,7 @@ func (r *AdminRepository) ListUsers(c context.Context, q string, limit, offset i
 	out := []UserRow{}
 	for rows.Next() {
 		var x UserRow
-		if e = rows.Scan(&x.ID, &x.Nombre, &x.Usuario, &x.Email, &x.Activo, &x.PasswordTemporal, &x.Roles); e != nil {
+		if e = rows.Scan(&x.ID, &x.Nombre, &x.Usuario, &x.Email, &x.Activo, &x.PasswordTemporal, &x.CuentaInicial, &x.Roles); e != nil {
 			return nil, e
 		}
 		out = append(out, x)
@@ -101,7 +102,7 @@ func (r *AdminRepository) ListUsers(c context.Context, q string, limit, offset i
 
 func (r *AdminRepository) IsAssignableUser(c context.Context, id uuid.UUID) (bool, error) {
 	var count int
-	err := r.pool.QueryRow(c, `SELECT count(*) FROM usuario_rol ur JOIN roles r ON r.id=ur.rol_id WHERE ur.usuario_id=$1 AND lower(r.nombre) IN ('profesor','administrativo')`, id).Scan(&count)
+	err := r.pool.QueryRow(c, `SELECT count(*) FROM usuario_rol ur JOIN roles r ON r.id=ur.rol_id WHERE ur.usuario_id=$1 AND lower(r.nombre) IN ('profesor','administrativo','superadministrador')`, id).Scan(&count)
 	return count == 1, err
 }
 func (r *AdminRepository) UpdateUser(c context.Context, id uuid.UUID, n, u, e string) error {
@@ -136,6 +137,6 @@ func (r *AdminRepository) AssignableRoleIDs(c context.Context, roles []uuid.UUID
 		return false, nil
 	}
 	var count int
-	err := r.pool.QueryRow(c, `SELECT count(*) FROM roles WHERE id=$1 AND lower(nombre) IN ('profesor','administrativo')`, roles[0]).Scan(&count)
+	err := r.pool.QueryRow(c, `SELECT count(*) FROM roles WHERE id=$1 AND lower(nombre) IN ('profesor','administrativo','superadministrador')`, roles[0]).Scan(&count)
 	return count == 1, err
 }

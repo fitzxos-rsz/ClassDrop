@@ -28,6 +28,7 @@ export const api = {
   login: (usuario, password) => request('/auth/login', { method: 'POST', body: JSON.stringify({ usuario, password }) }),
   logout: () => request('/auth/logout', { method: 'POST' }),
   me: () => request('/auth/me'),
+  changeMyPassword: (password) => request('/auth/cambiar-password', { method: 'POST', body: JSON.stringify({ password }) }),
   users: (params = {}) => request(`/usuarios/?${new URLSearchParams(params)}`),
   roles: () => request('/roles/'),
   createUser: (payload) => request('/usuarios/', { method: 'POST', body: JSON.stringify(payload) }),
