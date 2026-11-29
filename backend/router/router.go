@@ -42,7 +42,7 @@ func SetupRoutes(app *fiber.App, s *session.Store) {
 		expiration = config.Env.App.LoginRateLimitWindow
 	}
 	auth.Post("/login", limiter.New(limiter.Config{
-		Max: max, Expiration: expiration, KeyGenerator: func(c fiber.Ctx) string { return c.IP() },
+		Max: max, Expiration: expiration, KeyGenerator: middleware.LoginRateLimitKey,
 		LimitReached: func(c fiber.Ctx) error {
 			return c.Status(fiber.StatusTooManyRequests).JSON(fiber.Map{"code": "TOO_MANY_REQUESTS", "message": "Demasiados intentos. Intente más tarde"})
 		},

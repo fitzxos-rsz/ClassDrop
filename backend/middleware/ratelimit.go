@@ -1,6 +1,9 @@
 package middleware
 
 import (
+	"encoding/json"
+	"strings"
+
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/limiter"
 	"plataformaweb/backend/config"
@@ -21,4 +24,21 @@ func RateLimit(cfg *config.Config) fiber.Handler {
 			})
 		},
 	})
+}
+
+// LoginRateLimitKey limita intentos fallidos por origen y cuenta objetivo. Así,
+// varios usuarios legítimos detrás del mismo proxy no comparten un único cupo.
+// La contraseña nunca forma parte de la clave ni se registra.
+func LoginRateLimitKey(c fiber.Ctx) string {
+	var input struct {
+		Usuario string `json:"usuario"`
+	}
+	if err := json.Unmarshal(c.Body(), &input); err != nil {
+		return c.IP()
+	}
+	usuario := strings.ToLower(strings.TrimSpace(input.Usuario))
+	if usuario == "" {
+		return c.IP()
+	}
+	return c.IP() + ":" + usuario
 }
