@@ -169,3 +169,111 @@ Restablezca contraseñas sólo después de confirmar la identidad de la persona 
 
 Al reportar un problema indique código del equipo, aula, hora aproximada y una descripción. Nunca envíe su contraseña.
 
+## Control documental
+
+| Campo | Valor |
+| --- | --- |
+| Documento | Manual de usuario de ClassDrop |
+| Versión | 1.0 |
+| Estado | Entrega académica |
+| Fecha de revisión | 29 de noviembre de 2026 |
+| Dirigido a | Docentes, Secretaría y Superadministración |
+
+## Índice rápido
+
+1. Acceso y perfil.
+2. Operación docente.
+3. Operación de Secretaría.
+4. Administración de cuentas.
+5. Estados, buenas prácticas y ayuda.
+
+## Guía visual de navegación
+
+```mermaid
+flowchart TD
+  L[Iniciar sesión] --> R{Rol}
+  R -->|Docente| D[Inicio docente]
+  R -->|Secretaría| S[Control de materiales]
+  R -->|Superadministrador| A[Superadministración]
+  D --> D1[Disponibilidad / Escanear / Mi actividad]
+  S --> S1[Inventario / Pendientes / Reservas]
+  A --> A1[Cuentas / Control / Perfil]
+```
+
+## Matriz de permisos por rol
+
+| Acción | Docente | Secretaría | Superadministrador |
+| --- | :---: | :---: | :---: |
+| Consultar catálogo | Sí | Sí | Sí |
+| Crear/cancelar sus reservas | Sí | Según permiso | Sí |
+| Solicitar y devolver sus préstamos | Sí | No aplica | Sí |
+| Actualizar ubicación de su préstamo | Sí | Sí, con permisos | Sí |
+| Confirmar devolución | No | Sí | Sí |
+| Cierre forzado vencido | No | Sí, con permiso | Sí |
+| Gestionar inventario y kits | No | Sí, con permiso | Sí |
+| Gestionar cuentas | No | No | Sí |
+| Crear Superadministradores | No | No | Sí |
+
+Los permisos exactos dependen de la configuración asignada por administración. Tener acceso visual a una sección no sustituye la autorización del servidor.
+
+## Flujo rápido de préstamo
+
+```mermaid
+flowchart LR
+  A[Escanear QR] --> B{¿Disponible y permitido?}
+  B -->|No| C[Revisar estado o reserva]
+  B -->|Sí| D[Indicar hora límite y ubicación]
+  D --> E[Préstamo activo]
+  E --> F[Actualizar aula si cambia]
+  F --> G[Solicitar devolución]
+  G --> H[Secretaría confirma]
+  H --> I[Equipo vuelve a ubicación de origen]
+```
+
+## Casos frecuentes
+
+### El equipo está en otra aula
+
+No lo marque como disponible ni cree otro préstamo. Secretaría debe revisar el responsable y la última ubicación reportada; el docente responsable debe actualizar la ubicación si el préstamo sigue activo.
+
+### El docente olvidó devolver el equipo
+
+El préstamo aparecerá vencido después de la tolerancia configurada. Secretaría debe contactar al responsable y usar cierre forzado únicamente si el préstamo sigue activo, está vencido y existe un motivo documentado.
+
+### Un kit tiene un accesorio faltante
+
+No entregue el kit como completo. Registre la incidencia conforme al procedimiento interno y coloque el material en el estado adecuado, por ejemplo mantenimiento o extraviado, antes de permitir otro préstamo.
+
+### Se necesita cambiar la contraseña
+
+La persona dueña de la cuenta usa Mi perfil. Si no puede iniciar sesión, un Superadministrador valida su identidad y restablece el acceso. No envíe una contraseña por grupos públicos o carteles.
+
+## Evidencia visual para entregar
+
+Inserte en el informe académico capturas tomadas con datos de demostración y sin información sensible. Esta guía especifica dónde usarlas:
+
+| Figura | Ubicación sugerida | Qué debe demostrar |
+| --- | --- | --- |
+| U-01 | Después de “Iniciar sesión” | Pantalla de acceso. |
+| U-02 | Después de “Consultar disponibilidad” | Catálogo y estados. |
+| U-03 | Después de “Solicitar préstamo con QR” | Flujo de solicitud. |
+| U-04 | Después de “Solicitar devolución” | Estado pendiente de confirmación. |
+| U-05 | Después de “Confirmar devolución” | Pendientes de Secretaría. |
+| U-06 | Después de “Cuentas” | Administración de Docentes/Secretarías. |
+| U-07 | Después de “Cuenta inicial protegida” | Sección de Superadministradores o Mi perfil. |
+
+Cada figura debe incluir pie: “ClassDrop, versión 1.0, datos de demostración”. No capture contraseñas, cookies de sesión, direcciones IP, correos personales ni códigos reales de equipo.
+
+## Glosario
+
+| Término | Significado |
+| --- | --- |
+| Equipo fijo | Material instalado permanentemente en un aula; sólo se consulta. |
+| Kit | Conjunto de equipos/accesorios que se presta y devuelve unido. |
+| Reserva | Apartado para un rango de fecha y horario. |
+| Préstamo activo | Recurso entregado que aún no se ha cerrado. |
+| Vencido | Préstamo que superó la hora límite más la tolerancia. |
+| Pendiente de confirmación | El docente devolvió o solicitó devolución; Secretaría debe validar físicamente. |
+| Ubicación de origen | Lugar con el que se registró el equipo; se restaura al confirmar devolución. |
+| Cierre forzado | Cierre administrativo de un préstamo activo vencido, con motivo. |
+| Historial | Registro inmutable de cambios de estado, ubicación o responsable. |

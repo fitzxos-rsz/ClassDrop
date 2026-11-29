@@ -184,3 +184,150 @@ Además del arranque con secretos, pruebe cada rol y ejecute las pruebas de inte
     make integration-test
     make integration-http
 
+## Control documental
+
+| Campo | Valor |
+| --- | --- |
+| Documento | Manual técnico de ClassDrop |
+| Versión | 1.0 |
+| Estado | Entrega académica |
+| Fecha de revisión | 29 de noviembre de 2026 |
+| Audiencia | Desarrollo, soporte, evaluación y administración técnica |
+| Fuente de verdad | Código versionado, migraciones y configuración del repositorio |
+
+### Índice rápido
+
+1. Arquitectura y componentes.
+2. Instalación de desarrollo.
+3. Despliegue local protegido.
+4. Datos, reglas y API.
+5. Seguridad.
+6. Operación, respaldo y recuperación.
+7. Calidad y pruebas.
+
+## Diagramas de referencia
+
+### Componentes
+
+```mermaid
+flowchart LR
+  U[Docente / Secretaría / Superadministrador] --> F[Vue 3 + Vuetify]
+  F -->|REST JSON y cookie HttpOnly| A[Go + Fiber]
+  A -->|pgx y consultas parametrizadas| P[(PostgreSQL)]
+  A -->|sesiones y eventos| R[(Redis)]
+  M[Migraciones Goose] -->|DDL| P
+  A -->|SSE para Secretaría| F
+```
+
+### Entidades principales
+
+```mermaid
+erDiagram
+  USUARIOS ||--o{ USUARIO_ROL : tiene
+  ROLES ||--o{ USUARIO_ROL : asigna
+  ROLES ||--o{ ROL_PERMISO : concede
+  PERMISOS ||--o{ ROL_PERMISO : define
+  UBICACIONES ||--o{ EQUIPOS : origen
+  EQUIPOS ||--o{ RESERVAS : reserva
+  USUARIOS ||--o{ RESERVAS : crea
+  EQUIPOS ||--o{ PRESTAMOS : recurso
+  USUARIOS ||--o{ PRESTAMOS : responsable
+  PRESTAMOS ||--o{ MOVIMIENTOS : registra
+  KITS ||--o{ KIT_EQUIPO : contiene
+  EQUIPOS ||--o{ KIT_EQUIPO : integra
+```
+
+### Secuencia de devolución
+
+```mermaid
+sequenceDiagram
+  participant D as Docente
+  participant A as API
+  participant S as Secretaría
+  participant P as PostgreSQL
+  D->>A: Solicita devolución
+  A->>P: Estado pendiente_confirmacion + movimiento
+  S->>A: Confirma devolución
+  A->>P: Cierra préstamo, restaura ubicación de origen
+  A-->>S: Recurso disponible
+  A-->>D: Historial actualizado
+```
+
+## Catálogo de endpoints
+
+Las rutas usan el prefijo /api/v1. Las rutas no públicas requieren cookie de sesión; las que modifican datos también requieren X-CSRF-Token.
+
+| Recurso | Operaciones disponibles |
+| --- | --- |
+| Health | GET /health |
+| Auth | POST /auth/login, POST /auth/logout, GET /auth/me, POST /auth/cambiar-password |
+| Usuarios | POST y GET /usuarios, PATCH /usuarios/:id, PATCH /usuarios/:id/activo, PATCH /usuarios/:id/password, PUT /usuarios/:id/roles |
+| Roles | GET y POST /roles, PUT /roles/:id |
+| Ubicaciones | GET y POST /ubicaciones |
+| Equipos | GET y POST /equipos, GET /equipos/por-codigo/:codigo, GET /equipos/:id/qr.png, PATCH /equipos/:id, PATCH /equipos/:id/estado |
+| Kits | POST /kits |
+| Reservas | POST y GET /reservas, GET /reservas/mias, DELETE /reservas/:id, GET /equipos/:id/disponibilidad |
+| Préstamos | GET /prestamos, GET /prestamos/mios, GET /prestamos/:id, GET /prestamos/:id/historial, POST /prestamos/escanear, PATCH /prestamos/:id/ubicacion, POST /prestamos/:id/devolver, POST /prestamos/:id/confirmar-devolucion, POST /prestamos/:id/cierre-forzado |
+| Seguimiento | GET /pendientes, GET /pendientes/resumen, GET /notificaciones/secretaria, GET /equipos/:id/historial |
+
+Los códigos esperados son 400 para entrada inválida, 401 sin sesión, 403 sin permiso, 404 cuando el recurso no existe, 409 ante conflictos de operación y 429 por límite de solicitudes. Un 500 no debe utilizarse para conflictos previsibles de negocio.
+
+## Migraciones y cambios de esquema
+
+Las migraciones viven en backend/database/migrations y se aplican en orden con Goose. No edite una migración que ya alcanzó un entorno con datos: agregue una nueva migración con secciones Up y Down.
+
+Procedimiento recomendado:
+
+1. Cree respaldo antes de cualquier actualización.
+2. Construya la nueva imagen.
+3. Inicie Compose; migrate se ejecutará antes de app.
+4. Verifique que migrate termine con código 0.
+5. Consulte la salud de API y realice una prueba funcional por rol.
+6. Si falla una migración, lea sus logs; no modifique tablas manualmente para “forzar” la versión.
+
+## Respaldo y restauración
+
+Un respaldo es obligatorio antes de actualizar un entorno con uso real.
+
+### Respaldo lógico
+
+El repositorio dispone de scripts/backup-postgres.sh y de la tarea make backup. Ejecute el respaldo desde un host autorizado y guárdelo fuera del directorio de trabajo y de Git.
+
+### Restauración controlada
+
+1. Detenga solamente la aplicación que consume la base.
+2. Restaure el respaldo en una base aislada o volumen de recuperación.
+3. Verifique tablas, usuarios, roles, movimientos y versión de Goose.
+4. Arranque la aplicación contra la base recuperada.
+5. Compruebe health, inicio de sesión y consulta de historial.
+6. Documente fecha, responsable y resultado del simulacro.
+
+Nunca pruebe una restauración sobre la única base activa sin un respaldo validado.
+
+## Matriz de pruebas de aceptación
+
+| Caso | Resultado esperado |
+| --- | --- |
+| Anónimo consulta inventario | 401; no se expone información operativa. |
+| Docente pide equipo fijo | Rechazado. |
+| Docente pide equipo con reserva ajena vigente | Rechazado con conflicto. |
+| Préstamo sin reserva supera hora límite | Visible como vencido. |
+| Dos solicitudes sobre componentes de un kit | Sólo una puede completar la operación. |
+| Docente accede a préstamo ajeno | Rechazado por propiedad/permiso. |
+| Doble confirmación de devolución | La segunda operación se rechaza. |
+| Cierre forzado no vencido o finalizado | Rechazado. |
+| Cambio de contraseña | Sesiones anteriores quedan invalidadas. |
+| Cuenta inicial | No se desactiva ni pierde su rol. |
+
+## Capturas y evidencia visual sugerida
+
+Para la entrega académica se recomienda anexar capturas sin nombres reales, contraseñas, cookies ni códigos de inventario sensibles. Identifique cada imagen con fecha y versión:
+
+- T-01: Pantalla de inicio de sesión.
+- T-02: Panel Docente y consulta de disponibilidad.
+- T-03: Escaneo/solicitud por QR.
+- T-04: Panel de Secretaría con préstamo pendiente.
+- T-05: Inventario con responsable y ubicación.
+- T-06: Panel Superadministrador y gestión de cuentas.
+- T-07: Resultado saludable de /api/v1/health.
+- T-08: Estado de contenedores, donde migrate aparezca Exited (0).
